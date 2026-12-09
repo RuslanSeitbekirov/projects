@@ -7,7 +7,7 @@
 >
 > Что не разбирается построчно:
 >
-> - `MeasuringDevice/UnitsEnumeration.cs` — не изменился с практики 5, разбор в [../PR5/Lab5_Task1.md](../PR5/Lab5_Task1.md), раздел 2;
+> - `MeasuringDevice/UnitsEnumeration.cs` — не изменился с практики 5, разбор в [../PR5/Lab5_Task1.md](Lab5_Task1.md), раздел 2;
 > - `DeviceController/DeviceController.cs` — эмулятор из практики 5 (разбор там же, раздел 5) с одним изменением, оно описано ниже в разделе 7;
 > - `Monitor/App.xaml.cs` — заготовка шаблона WPF без своего кода.
 
