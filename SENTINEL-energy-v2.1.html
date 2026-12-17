@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a1220">
+<meta name="description" content="SENTINEL — симулятор оператора службы информационной безопасности. Решайте судьбу корпоративной почты: пропустить или заблокировать.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SENTINEL">
+<link rel="manifest" href='data:application/manifest+json,{"name":"SENTINEL SOC","short_name":"SENTINEL","display":"standalone","background_color":"%2305080f","theme_color":"%230a1220","start_url":"."}'>
+<title>SENTINEL // Терминал оператора СИБ</title>
+<meta name="claude:search" content="Учебная браузерная игра-симулятор оператора службы информационной безопасности: игрок разбирает корпоративные письма и решает, пропустить их или заблокировать как фишинг. Проверки домена и ссылок стоят энергию, есть режим стажёра с подсказками. Тёмный терминальный интерфейс в стиле SOC, похож на Papers, Please для почты.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Russo+One&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg0:#05080f; --bg1:#0a1220; --bg2:#0e1930; --bg3:#152640; --bg4:#1c3355;
+  --line:#1d3350; --line2:#2c4d78;
+  --pri:#22e0b8; --pri-dim:#0f9f83; --pri-deep:#073d33;
+  --blue:#3da5ff; --blue-deep:#0b2c52;
+  --green:#54f26b; --green-deep:#0a3d1a;
+  --amber:#ffb020; --amber-deep:#4a2f04;
+  --red:#ff3b5c; --red-deep:#4a0a18;
+  --magenta:#ff4fd8; --magenta-deep:#43103a;
+  --text:#d9e8f7; --dim:#8aa2bd; --faint:#54708c;
+  --paper:#f3ead6; --ink:#26201a; --ink-dim:#6b5f4e;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  --disp:'Russo One',var(--mono);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{position:fixed;inset:0;width:100%}
+button,[data-action],.ev{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+[data-action]{cursor:pointer}
+#qlist,#mailScroll,#tool-body,#ovlPanel,.screen{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+body{
+  font-family:var(--mono); color:var(--text); background:var(--bg0); overflow:hidden;
+  background-image:
+    radial-gradient(1100px 700px at 12% -10%, rgba(34,224,184,.07), transparent 60%),
+    radial-gradient(900px 600px at 105% 15%, rgba(61,165,255,.08), transparent 60%),
+    radial-gradient(800px 800px at 50% 115%, rgba(255,79,216,.05), transparent 60%);
+  -webkit-font-smoothing:antialiased;
+}
+*{scrollbar-width:thin;scrollbar-color:var(--pri-dim) var(--bg1)}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-track{background:var(--bg1);border-left:1px solid var(--line)}
+*::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--pri-dim),#0b6f8f);border:2px solid var(--bg1);border-radius:8px}
+*::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--pri),var(--blue))}
+button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input{font-family:inherit}
+#bgnet{position:fixed;inset:0;z-index:0;opacity:.55}
+#crt{position:fixed;inset:0;z-index:60;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px);
+  mix-blend-mode:multiply;}
+#crt::after{content:'';position:absolute;inset:0;
+  background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(2,6,12,.55) 100%);}
+#crt::before{content:'';position:absolute;inset:0;background:rgba(120,220,255,.02);animation:flick 4.2s infinite steps(1)}
+@keyframes flick{0%,100%{opacity:.5}7%{opacity:.9}8%{opacity:.3}52%{opacity:.8}53%{opacity:.4}80%{opacity:.7}}
+#app{position:relative;z-index:1;height:100vh;height:calc(var(--vh,1vh)*100)}
+@supports (height:100dvh){#app{height:100dvh}}
+.screen{position:absolute;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);display:none;flex-direction:column}
+.screen.active{display:flex;animation:scrIn .45s cubic-bezier(.2,.9,.25,1)}
+@keyframes scrIn{from{opacity:0;transform:translateY(14px) scale(.995)}to{opacity:1;transform:none}}
+.hidden{display:none!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-weight:800;font-size:13px;
+  letter-spacing:.12em;text-transform:uppercase;padding:12px 22px;border:1px solid var(--line2);
+  background:linear-gradient(180deg,var(--bg3),var(--bg2));color:var(--text);border-radius:4px;
+  transition:transform .12s,box-shadow .15s,border-color .15s,background .15s;position:relative;user-select:none}
+.btn:hover{transform:translateY(-2px);border-color:var(--pri);box-shadow:0 6px 22px rgba(34,224,184,.18),0 0 0 1px rgba(34,224,184,.25)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn-pri{background:linear-gradient(180deg,#2cf0c6,#0fae8d);color:#03231b;border-color:#3cf5cd;text-shadow:none}
+.btn-pri:hover{box-shadow:0 8px 30px rgba(34,224,184,.4)}
+.btn-danger{background:linear-gradient(180deg,#ff5c77,#c81e3f);color:#fff;border-color:#ff7d92}
+.btn-danger:hover{border-color:#ff9db0;box-shadow:0 8px 30px rgba(255,59,92,.35)}
+.btn-ghost{background:rgba(14,25,48,.6);color:var(--dim)}
+.btn-ghost:hover{color:var(--text)}
+.btn small{font-weight:500;letter-spacing:.05em;opacity:.75;font-size:10px}
+kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border:1px solid var(--line2);border-bottom-width:3px;
+  border-radius:4px;background:var(--bg3);font-size:11px;color:var(--pri)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;letter-spacing:.06em;
+  padding:3px 9px;border-radius:3px;border:1px solid;text-transform:uppercase}
+.chip.ok{color:var(--green);border-color:#1d6b34;background:rgba(84,242,107,.08)}
+.chip.warn{color:var(--amber);border-color:#7a5410;background:rgba(255,176,32,.09)}
+.chip.bad{color:var(--red);border-color:#7c2036;background:rgba(255,59,92,.1)}
+.chip.info{color:var(--blue);border-color:#1e4f86;background:rgba(61,165,255,.09)}
+.chip.ioc{color:var(--magenta);border-color:#7c2a68;background:rgba(255,79,216,.09)}
+.panel{background:linear-gradient(180deg,var(--bg2),var(--bg1));border:1px solid var(--line);border-radius:6px;position:relative;
+  box-shadow:0 10px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(140,200,255,.05)}
+.panel::before,.panel::after{content:'';position:absolute;width:14px;height:14px;pointer-events:none}
+.panel::before{top:-1px;left:-1px;border-top:2px solid var(--pri-dim);border-left:2px solid var(--pri-dim)}
+.panel::after{bottom:-1px;right:-1px;border-bottom:2px solid var(--pri-dim);border-right:2px solid var(--pri-dim)}
+.ptitle{display:flex;align-items:center;gap:8px;padding:9px 12px;font-size:11px;font-weight:800;letter-spacing:.18em;
+  color:var(--pri);text-transform:uppercase;border-bottom:1px solid var(--line);
+  background:linear-gradient(90deg,rgba(34,224,184,.09),transparent 70%)}
+.ptitle::before{content:'';width:7px;height:7px;background:var(--pri);box-shadow:0 0 10px var(--pri);flex:none}
+.mono-dim{color:var(--dim)} .mono-faint{color:var(--faint)}
+.glow-t{text-shadow:0 0 14px rgba(34,224,184,.55)}
+#scr-boot{align-items:center;justify-content:center;cursor:pointer}
+.bootbox{width:min(680px,92vw)}
+#bootpre{font-size:13px;line-height:1.85;color:var(--pri);white-space:pre-wrap;min-height:300px;text-shadow:0 0 8px rgba(34,224,184,.4)}
+.caret{display:inline-block;width:9px;height:15px;background:var(--pri);vertical-align:-2px;animation:blink .7s steps(1) infinite;box-shadow:0 0 8px var(--pri)}
+@keyframes blink{50%{opacity:0}}
+.bootbar{height:8px;border:1px solid var(--line2);margin-top:18px;background:var(--bg1)}
+.bootbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pri),var(--blue));box-shadow:0 0 12px rgba(34,224,184,.6);transition:width .1s}
+.bootskip{margin-top:14px;font-size:11px;color:var(--faint);letter-spacing:.15em;text-align:center}
+#scr-title{align-items:center;justify-content:center;overflow:auto;padding:24px 16px}
+.titlebox{width:min(860px,96vw);text-align:center;margin:auto}
+.logo-shield{width:76px;height:76px;margin:0 auto 10px;filter:drop-shadow(0 0 18px rgba(34,224,184,.55))}
+.wordmark{font-family:var(--disp);font-size:clamp(42px,7vw,68px);letter-spacing:.14em;color:var(--pri);
+  text-shadow:0 0 30px rgba(34,224,184,.5),0 0 4px rgba(34,224,184,.8);line-height:1}
+.wordmark span{color:var(--blue);text-shadow:0 0 30px rgba(61,165,255,.5)}
+.tsub{font-size:11px;letter-spacing:.34em;color:var(--dim);margin-top:10px;text-transform:uppercase}
+.tstory{max-width:640px;margin:22px auto 0;font-size:13px;line-height:1.8;color:var(--dim)}
+.tstory b{color:var(--text)}
+.diffrow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:26px 0 20px}
+.diffcard{border:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),var(--bg1));padding:16px 14px;border-radius:6px;
+  text-align:left;transition:.15s;position:relative}
+.diffcard:hover{border-color:var(--line2);transform:translateY(-2px)}
+.diffcard.sel{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri),0 8px 30px rgba(34,224,184,.18)}
+.diffcard.sel::after{content:'◉ ВЫБРАНО';position:absolute;top:10px;right:12px;font-size:9px;color:var(--pri);letter-spacing:.15em}
+.diffcard h3{font-family:var(--disp);font-size:16px;letter-spacing:.1em;color:var(--text)}
+.diffcard .pips{color:var(--amber);font-size:12px;margin:6px 0 8px;letter-spacing:.2em}
+.diffcard p{font-size:11px;line-height:1.7;color:var(--dim)}
+.tbtns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.tfoot{margin-top:26px;font-size:10.5px;color:var(--faint);letter-spacing:.08em;line-height:2}
+.tfoot .best{color:var(--amber)}
+#scr-brief{align-items:center;justify-content:center;overflow:auto;padding:20px 14px}
+.briefbox{width:min(760px,96vw);margin:auto}
+.briefhead{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.briefhead h2{font-family:var(--disp);font-size:clamp(20px,3.4vw,28px);letter-spacing:.1em;color:var(--amber);text-shadow:0 0 20px rgba(255,176,32,.35)}
+.briefhead span{font-size:11px;color:var(--dim);letter-spacing:.15em}
+.memo{padding:18px 20px;border-left:3px solid var(--amber)}
+.memo .from{font-size:10.5px;letter-spacing:.14em;color:var(--faint);text-transform:uppercase;margin-bottom:10px}
+#briefMemo{font-size:13.5px;line-height:1.9;color:var(--text);white-space:pre-wrap;min-height:120px;cursor:pointer}
+.briefsec{margin-top:14px}
+.briefsec h4{font-size:10.5px;letter-spacing:.22em;color:var(--pri);margin-bottom:8px;text-transform:uppercase}
+.ruleitem{display:flex;gap:10px;padding:8px 10px;border:1px solid var(--line);border-left:3px solid var(--pri-dim);
+  background:rgba(14,25,48,.5);margin-bottom:6px;font-size:12px;line-height:1.6;border-radius:3px}
+.ruleitem b{color:var(--pri);flex:none}
+.ruleitem.new{border-left-color:var(--amber)}
+.ruleitem.new b{color:var(--amber)}
+.intelchips{display:flex;flex-wrap:wrap;gap:6px}
+.briefplan{display:flex;gap:18px;flex-wrap:wrap;margin:16px 0;font-size:12px;color:var(--dim)}
+.briefplan b{color:var(--text)}
+.briefbtns{display:flex;gap:12px;flex-wrap:wrap}
+#scr-game{display:none}
+#scr-game.active{display:grid;grid-template-rows:auto auto 1fr auto;gap:0}
+#topbar{display:flex;align-items:center;gap:14px;padding:0 14px;height:58px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(21,38,64,.9),rgba(10,18,32,.95));-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.brand{display:flex;align-items:center;gap:9px;flex:none}
+.brand svg{width:24px;height:24px;filter:drop-shadow(0 0 8px rgba(34,224,184,.6))}
+.brand .bt{font-family:var(--disp);font-size:16px;letter-spacing:.12em;color:var(--pri)}
+.brand .bs{font-size:9px;color:var(--faint);letter-spacing:.2em;display:block;margin-top:1px}
+.hud-sep{width:1px;height:26px;background:var(--line2);flex:none}
+.hud-day{flex:none}
+.hud-day b{font-family:var(--disp);font-size:15px;letter-spacing:.08em;color:var(--text);display:block}
+.hud-day span{font-size:9.5px;color:var(--dim);letter-spacing:.12em}
+.hud-clock{flex:none;text-align:center;min-width:74px}
+.hud-clock b{font-family:var(--disp);font-size:22px;color:var(--pri);letter-spacing:.06em;display:block;line-height:1;text-shadow:0 0 12px rgba(34,224,184,.4)}
+.hud-clock.warn b{color:var(--amber);text-shadow:0 0 12px rgba(255,176,32,.5)}
+.hud-clock.crit b{color:var(--red);animation:pulse .8s infinite;text-shadow:0 0 14px rgba(255,59,92,.6)}
+.hud-clock span{font-size:8.5px;color:var(--faint);letter-spacing:.22em}
+@keyframes pulse{50%{opacity:.45}}
+.hud-money{flex:none;font-family:var(--disp);font-size:19px;color:var(--green);text-shadow:0 0 12px rgba(84,242,107,.35);min-width:96px;text-align:right}
+.hud-money.neg{color:var(--red)}
+.hud-money.pop{animation:pop .35s}
+@keyframes pop{40%{transform:scale(1.18)}}
+.meters{display:flex;gap:14px;flex:1;min-width:0;justify-content:center}
+.meter{width:120px;max-width:150px;flex:0 1 130px}
+.meter .ml{display:flex;justify-content:space-between;font-size:8.5px;letter-spacing:.14em;color:var(--dim);margin-bottom:3px}
+.meter .ml b{color:var(--text)}
+.meter .mt{height:8px;background:var(--bg0);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.meter .mt i{display:block;height:100%;border-radius:3px;transition:width .4s,background .4s;
+  background:linear-gradient(90deg,var(--pri),var(--green));box-shadow:0 0 8px rgba(34,224,184,.5)}
+.meter.warn .mt i{background:linear-gradient(90deg,#ff9a2e,var(--amber));box-shadow:0 0 8px rgba(255,176,32,.5)}
+.meter.bad .mt i{background:linear-gradient(90deg,#ff2e55,var(--red));box-shadow:0 0 10px rgba(255,59,92,.6)}
+.meter.hit{animation:shake .4s}
+.hud-ctrl{display:flex;gap:6px;flex:none}
+.ibtn{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line2);border-radius:4px;
+  background:rgba(14,25,48,.7);color:var(--dim);font-size:14px;transition:.13s;position:relative}
+.ibtn:hover{color:var(--pri);border-color:var(--pri);box-shadow:0 0 12px rgba(34,224,184,.25)}
+.ibtn.on{color:var(--pri);border-color:var(--pri-dim)}
+.ibtn.off{color:var(--faint)}
+.ibtn .spd{font-size:10px;font-weight:800;letter-spacing:.02em}
+#clockbar{height:3px;background:var(--bg0)}
+#clockbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--pri),var(--blue));transition:width .3s linear;box-shadow:0 0 8px rgba(34,224,184,.5)}
+#clockbar.warn i{background:linear-gradient(90deg,var(--amber),#ff7a2e)}
+#clockbar.crit i{background:linear-gradient(90deg,var(--red),var(--magenta))}
+#work{display:grid;grid-template-columns:292px minmax(0,1fr) 356px;gap:10px;padding:10px;min-height:0}
+.pane{min-height:0;display:flex;flex-direction:column}
+#pane-queue .qhead{display:flex;align-items:center;justify-content:space-between;padding-right:10px}
+#pane-queue .qhead .cnt{font-size:10px;color:var(--amber);letter-spacing:.1em}
+#qlist{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:7px}
+.qitem{text-align:left;border:1px solid var(--line);border-left:3px solid var(--line2);background:linear-gradient(180deg,var(--bg2),rgba(10,18,32,.6));
+  padding:9px 10px;border-radius:4px;transition:.13s;display:block;width:100%}
+.qitem:hover{border-color:var(--line2);transform:translateX(3px);background:var(--bg3)}
+.qitem.sel{border-color:var(--pri);border-left-color:var(--pri);box-shadow:0 0 0 1px rgba(34,224,184,.4),0 4px 18px rgba(34,224,184,.12);background:linear-gradient(180deg,#12304a,var(--bg2))}
+.qitem.urgent{border-left-color:var(--amber)}
+.qitem.urgent.sel{border-left-color:var(--pri)}
+.qitem.new{animation:qIn .5s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes qIn{from{opacity:0;transform:translateX(-18px)}60%{background:rgba(34,224,184,.18)}}
+.q-top{display:flex;justify-content:space-between;gap:8px;font-size:11.5px}
+.q-top b{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-top time{color:var(--faint);font-size:10px;flex:none}
+.q-subj{display:block;font-size:11px;color:var(--dim);margin:4px 0 5px;line-height:1.45;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.q-meta{display:flex;align-items:center;gap:7px;font-size:9.5px;color:var(--faint);letter-spacing:.04em}
+.qflag{font-style:normal;color:var(--amber);font-size:10px}
+.qflag.att{color:var(--magenta)} .qflag.lnk{color:var(--blue)}
+.qfoot{padding:8px 12px;border-top:1px solid var(--line);font-size:9.5px;color:var(--faint);letter-spacing:.08em;line-height:1.8}
+.qempty{padding:26px 14px;text-align:center;color:var(--faint);font-size:11px;line-height:2}
+#pane-mail{position:relative}
+.mtoolbar{display:flex;align-items:center;gap:7px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap;
+  background:linear-gradient(90deg,rgba(34,224,184,.06),transparent 60%)}
+.mtoolbar .cid{font-size:10px;color:var(--faint);letter-spacing:.12em;margin-right:auto}
+.tbtn{font-size:9.5px;font-weight:700;letter-spacing:.1em;padding:6px 10px;border:1px solid var(--line2);border-radius:3px;
+  color:var(--dim);background:rgba(14,25,48,.6);transition:.13s;text-transform:uppercase}
+.tbtn:hover{color:var(--pri);border-color:var(--pri)}
+.tbtn.on{color:#03231b;background:linear-gradient(180deg,#2cf0c6,#0fae8d);border-color:#3cf5cd}
+.evcount{font-size:10px;color:var(--amber);letter-spacing:.1em;padding:0 4px}
+#statusbar{padding:6px 12px;font-size:10.5px;color:var(--faint);border-bottom:1px solid var(--line);background:rgba(5,8,15,.6);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:28px}
+#statusbar .url{color:var(--blue)} #statusbar .urlbad{color:var(--red)}
+#mailScroll{flex:1;overflow-y:auto;padding:18px 22px;min-height:0}
+.hrow{display:flex;gap:10px;font-size:12px;padding:3px 0;line-height:1.6}
+.hrow .hk{flex:none;width:78px;color:var(--faint);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding-top:2px}
+.hrow .hv{color:var(--text);word-break:break-word;min-width:0}
+.hrow.extra .hv{color:var(--dim);font-size:11px}
+.hdiv{height:1px;background:linear-gradient(90deg,var(--line2),transparent);margin:12px 0}
+.subjline{font-size:16px;font-weight:800;color:var(--text);margin:2px 0 4px;line-height:1.5}
+.urgentbadge{display:inline-block;font-size:9px;color:var(--amber);border:1px solid #7a5410;padding:2px 7px;border-radius:3px;
+  letter-spacing:.14em;margin-left:8px;vertical-align:2px;animation:pulse 1.6s infinite}
+.mailbody{font-size:13.5px;line-height:1.95;color:#c6d8ea}
+.mailbody p{margin:0 0 14px}
+.attrow{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px}
+.ev{font:inherit;color:inherit;border-bottom:1px dashed var(--faint);padding:0 1px;border-radius:2px;transition:.12s;text-align:left}
+.inspect .ev{cursor:crosshair}
+.inspect .ev:hover{background:rgba(255,176,32,.16);border-bottom-color:var(--amber);box-shadow:0 0 0 2px rgba(255,176,32,.12)}
+.ev.flag{background:rgba(255,176,32,.2);border-bottom:2px solid var(--amber);color:var(--amber)}
+.ev.flag::after{content:'◈';font-size:9px;vertical-align:super;margin-left:2px}
+.evlink{color:var(--blue);border-bottom:1px dotted var(--blue)}
+.evatt{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line2);padding:6px 12px;border-radius:4px;
+  background:rgba(21,38,64,.6);font-size:11.5px;color:var(--text)}
+.evatt::before{content:'▤';color:var(--magenta)}
+.evatt.flag{border-color:var(--amber)}
+.actions{border-top:1px solid var(--line);padding:10px 12px;background:linear-gradient(180deg,rgba(10,18,32,.9),rgba(5,8,15,.95))}
+.reasons{display:none;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:9px}
+.reasons.open{display:grid;animation:scrIn .2s}
+.reasonchip{border:1px solid var(--line2);padding:9px 6px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--dim);background:rgba(14,25,48,.7);transition:.13s;line-height:1.5}
+.reasonchip small{display:block;font-size:9px;color:var(--faint);margin-top:2px}
+.reasonchip:hover{transform:translateY(-2px)}
+.reasonchip[data-reason="phish"]:hover{color:var(--blue);border-color:var(--blue);box-shadow:0 4px 16px rgba(61,165,255,.25)}
+.reasonchip[data-reason="malware"]:hover{color:var(--magenta);border-color:var(--magenta);box-shadow:0 4px 16px rgba(255,79,216,.25)}
+.reasonchip[data-reason="spoof"]:hover{color:var(--amber);border-color:var(--amber);box-shadow:0 4px 16px rgba(255,176,32,.25)}
+.reasonchip[data-reason="bec"]:hover{color:var(--red);border-color:var(--red);box-shadow:0 4px 16px rgba(255,59,92,.25)}
+.actrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bigact{font-family:var(--disp);font-size:16px;letter-spacing:.12em;padding:14px 10px;border-radius:5px;border:1px solid;transition:.13s;position:relative}
+.bigact small{display:block;font-family:var(--mono);font-size:9px;letter-spacing:.2em;opacity:.7;margin-top:3px;font-weight:400}
+.bigact.allow{background:linear-gradient(180deg,#1f8f4e,#0d5c2e);border-color:#3fd97a;color:#eafff0;text-shadow:0 0 10px rgba(84,242,107,.5)}
+.bigact.allow:hover{box-shadow:0 6px 26px rgba(84,242,107,.35);transform:translateY(-2px)}
+.bigact.block{background:linear-gradient(180deg,#b81e3c,#7c1029);border-color:#ff5c77;color:#ffe9ee;text-shadow:0 0 10px rgba(255,59,92,.5)}
+.bigact.block:hover{box-shadow:0 6px 26px rgba(255,59,92,.35);transform:translateY(-2px)}
+.bigact:active{transform:scale(.98)}
+.bigact:disabled{opacity:.4;pointer-events:none}
+#stamp{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%) rotate(-11deg) scale(2.4);opacity:0;pointer-events:none;
+  font-family:var(--disp);font-size:clamp(24px,3.4vw,40px);letter-spacing:.16em;padding:12px 30px;border:4px double;border-radius:6px;z-index:5;
+  background:rgba(5,8,15,.55);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);white-space:nowrap}
+#stamp.show{animation:stampIn .6s cubic-bezier(.2,1.4,.3,1) forwards}
+#stamp.ok{color:var(--green);border-color:var(--green);text-shadow:0 0 24px rgba(84,242,107,.7);box-shadow:0 0 40px rgba(84,242,107,.25)}
+#stamp.bad{color:var(--red);border-color:var(--red);text-shadow:0 0 24px rgba(255,59,92,.7);box-shadow:0 0 40px rgba(255,59,92,.3)}
+#stamp.auto{color:var(--amber);border-color:var(--amber);text-shadow:0 0 24px rgba(255,176,32,.7)}
+@keyframes stampIn{0%{opacity:0;transform:translate(-50%,-50%) rotate(-11deg) scale(2.4)}55%{opacity:1;transform:translate(-50%,-50%) rotate(-11deg) scale(.94)}75%{transform:translate(-50%,-50%) rotate(-11deg) scale(1.04)}100%{opacity:1;transform:translate(-50%,-50%) rotate(-11deg) scale(1)}}
+.mailempty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--faint);text-align:center;padding:20px}
+.radar{width:74px;height:74px;border:1px solid var(--line2);border-radius:50%;position:relative;overflow:hidden}
+.radar::before{content:'';position:absolute;inset:0;background:conic-gradient(from 0deg,rgba(34,224,184,.5),transparent 70deg);animation:spin 2.6s linear infinite}
+.radar::after{content:'';position:absolute;inset:22px;border:1px solid var(--line);border-radius:50%}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mailempty h3{font-family:var(--disp);font-size:15px;letter-spacing:.2em;color:var(--dim)}
+.mailempty .tip{font-size:11.5px;line-height:1.9;max-width:420px;color:var(--faint)}
+.mailempty .tip b{color:var(--amber)}
+.tooltabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+.tooltab{flex:1;min-width:52px;padding:9px 4px;font-size:8.5px;font-weight:800;letter-spacing:.08em;color:var(--faint);
+  text-transform:uppercase;border-bottom:2px solid transparent;transition:.13s;text-align:center}
+.tooltab i{display:block;font-style:normal;font-size:13px;margin-bottom:3px}
+.tooltab:hover{color:var(--dim)}
+.tooltab.on{color:var(--pri);border-bottom-color:var(--pri);background:linear-gradient(180deg,rgba(34,224,184,.08),transparent)}
+#tool-body{flex:1;overflow-y:auto;padding:12px}
+.tool-sec{margin-bottom:14px}
+.tool-sec h5{font-size:9.5px;letter-spacing:.2em;color:var(--faint);text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.tool-sec h5::after{content:'';flex:1;height:1px;background:var(--line)}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;padding:5px 0;border-bottom:1px dashed rgba(29,51,80,.6);line-height:1.6}
+.kv .k{color:var(--faint);flex:none}
+.kv .v{color:var(--text);text-align:right;word-break:break-all;min-width:0}
+.kv .v.bad{color:var(--red)} .kv .v.ok{color:var(--green)} .kv .v.warn{color:var(--amber)} .kv .v.ioc{color:var(--magenta)}
+.scanbtn{width:100%;margin:8px 0;padding:10px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+  border:1px solid var(--blue);color:var(--blue);border-radius:4px;background:rgba(61,165,255,.07);transition:.13s}
+.scanbtn:hover{background:rgba(61,165,255,.16);box-shadow:0 0 16px rgba(61,165,255,.25)}
+.scanrun{margin:10px 0;font-size:10px;color:var(--blue)}
+.scanbar{height:10px;border:1px solid var(--line2);background:var(--bg0);border-radius:3px;overflow:hidden;margin:6px 0}
+.scanbar i{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--blue) 0 8px,#1e6fc0 8px 16px);
+  background-size:24px 24px;animation:stripes .5s linear infinite;box-shadow:0 0 10px rgba(61,165,255,.5)}
+@keyframes stripes{to{background-position:24px 0}}
+.chiprow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.toolnote{font-size:11px;line-height:1.8;color:var(--dim);border-left:2px solid var(--line2);padding:6px 10px;margin:8px 0;background:rgba(14,25,48,.4)}
+.toolnote.bad{border-left-color:var(--red);color:#f0b9c4}
+.toolnote.warn{border-left-color:var(--amber);color:#eed9ae}
+.toolnote.ok{border-left-color:var(--green);color:#c9ecd2}
+.toolplaceholder{padding:30px 12px;text-align:center;color:var(--faint);font-size:11px;line-height:2}
+.dircard{display:flex;gap:12px;padding:12px;border:1px solid var(--line);border-radius:5px;background:rgba(14,25,48,.5);margin-bottom:10px}
+.avatar{width:46px;height:46px;border-radius:5px;flex:none;display:flex;align-items:center;justify-content:center;
+  font-family:var(--disp);font-size:16px;color:#04121c;box-shadow:0 0 14px rgba(34,224,184,.2)}
+.dircard .dn{font-size:13px;font-weight:800;color:var(--text)}
+.dircard .dr{font-size:10.5px;color:var(--dim);margin:3px 0;line-height:1.6}
+.dircard .dm{font-size:10px;color:var(--blue);word-break:break-all}
+.contactchip{display:inline-block;font-size:9.5px;color:var(--dim);border:1px solid var(--line);padding:3px 8px;border-radius:3px;margin:0 4px 5px 0;background:rgba(10,18,32,.6)}
+.contactchip.wl{color:var(--green);border-color:#1d6b34}
+.orgrow{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;padding:6px 0;border-bottom:1px dashed rgba(29,51,80,.6);line-height:1.6}
+.orgrow .on{color:var(--text)} .orgrow .om{color:var(--blue);word-break:break-all;text-align:right}
+.intelsearch{width:100%;padding:9px 11px;font-size:11.5px;color:var(--text);background:var(--bg0);border:1px solid var(--line2);border-radius:4px;margin-bottom:10px;outline:none}
+.intelsearch:focus{border-color:var(--pri);box-shadow:0 0 10px rgba(34,224,184,.2)}
+.intelrow{padding:8px 9px;border:1px solid var(--line);border-radius:4px;margin-bottom:6px;background:rgba(14,25,48,.45);font-size:11px}
+.intelrow .iv{color:var(--magenta);font-weight:700;word-break:break-all}
+.intelrow .in{color:var(--dim);font-size:10px;margin-top:3px;line-height:1.6}
+.intelrow .id{float:right;font-size:9px;color:var(--faint)}
+.rulefull{padding:9px 10px;border:1px solid var(--line);border-left:3px solid var(--pri-dim);border-radius:3px;margin-bottom:7px;background:rgba(14,25,48,.45)}
+.rulefull b{color:var(--pri);font-size:10.5px;letter-spacing:.08em}
+.rulefull p{font-size:11px;color:var(--dim);line-height:1.7;margin-top:4px}
+.rulefull.fresh{border-left-color:var(--amber)} .rulefull.fresh b{color:var(--amber)}
+.linkrow{border:1px solid var(--line);border-radius:4px;padding:9px;margin-bottom:9px;background:rgba(14,25,48,.45)}
+.linkrow .lt{font-size:11.5px;color:var(--text);font-weight:700}
+.linkrow .lu{font-size:10px;color:var(--blue);word-break:break-all;margin:4px 0;line-height:1.6}
+.chainrow{font-size:10px;color:var(--dim);padding:3px 0 3px 10px;border-left:1px solid var(--line2);word-break:break-all;line-height:1.6}
+#bottombar{display:flex;align-items:center;gap:16px;height:56px;padding:0 14px;border-top:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(10,18,32,.95),rgba(5,8,15,.98))}
+#loglines{flex:1;min-width:0;font-size:10px;line-height:1.65;overflow:hidden;max-height:44px}
+.logline{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--faint)}
+.logline:first-child{color:var(--dim)}
+.logline.ok:first-child{color:var(--green)} .logline.bad:first-child{color:var(--red)} .logline.warn:first-child{color:var(--amber)} .logline.ioc:first-child{color:var(--magenta)}
+.bstatus{display:flex;gap:16px;font-size:9.5px;letter-spacing:.12em;color:var(--faint);flex:none;text-transform:uppercase}
+.bstatus b{color:var(--text)}
+.gatedot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--pri);box-shadow:0 0 8px var(--pri);animation:pulse 2s infinite;margin-right:5px;vertical-align:1px}
+#mobiletabs{display:none}
+#overlay{position:fixed;inset:0;z-index:100;background:rgba(3,6,12,.78);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
+  display:flex;align-items:center;justify-content:center;padding:18px;animation:scrIn .2s}
+#ovlPanel{width:min(600px,96vw);max-height:88vh;max-height:88dvh;overflow-y:auto;padding:22px 24px}
+#ovlPanel.wide{width:min(720px,96vw)}
+#ovlPanel h2{font-family:var(--disp);font-size:20px;letter-spacing:.12em;color:var(--pri);margin-bottom:14px}
+#ovlPanel.alertpanel{border-color:#7c2036;box-shadow:0 0 60px rgba(255,59,92,.25)}
+#ovlPanel.alertpanel::before,#ovlPanel.alertpanel::after{border-color:var(--red)}
+#ovlPanel.alertpanel h2{color:var(--red);text-shadow:0 0 18px rgba(255,59,92,.6);animation:glitchtxt 2.4s infinite steps(1)}
+@keyframes glitchtxt{0%,100%{transform:none}92%{transform:translateX(2px) skewX(-6deg)}94%{transform:translateX(-3px)}96%{transform:none}}
+.ovl-text{font-size:12.5px;line-height:1.9;color:var(--dim)}
+.ovl-text b{color:var(--text)}
+.ovl-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.helpsec{margin-bottom:16px}
+.helpsec h4{font-size:10.5px;letter-spacing:.22em;color:var(--amber);text-transform:uppercase;margin-bottom:8px}
+.helpsec p,.helpsec li{font-size:11.5px;line-height:1.85;color:var(--dim)}
+.helpsec ul{list-style:none}
+.helpsec li{padding:3px 0 3px 16px;position:relative}
+.helpsec li::before{content:'▸';position:absolute;left:0;color:var(--pri)}
+.helpsec b{color:var(--text)}
+.keygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;font-size:10.5px;color:var(--dim)}
+.keygrid div{display:flex;align-items:center;gap:8px}
+.incidentmeta{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.glitchbars{height:8px;margin:-6px 0 14px;background:repeating-linear-gradient(90deg,var(--red) 0 14px,transparent 14px 22px,var(--magenta) 22px 30px,transparent 30px 46px);opacity:.5;animation:barslide 1.2s linear infinite}
+@keyframes barslide{to{background-position:46px 0}}
+#toasts{position:fixed;top:calc(70px + env(safe-area-inset-top,0px));right:14px;z-index:120;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:min(360px,86vw)}
+.toast{border:1px solid var(--line2);border-left:4px solid var(--pri);background:linear-gradient(180deg,rgba(21,38,64,.97),rgba(10,18,32,.97));
+  padding:10px 14px;border-radius:4px;font-size:11.5px;line-height:1.6;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:tIn .3s cubic-bezier(.2,.9,.3,1.2)}
+.toast b{display:block;font-size:12px;letter-spacing:.04em}
+.toast span{color:var(--dim);font-size:10.5px}
+.toast.ok{border-left-color:var(--green)} .toast.ok b{color:var(--green)}
+.toast.bad{border-left-color:var(--red)} .toast.bad b{color:var(--red)}
+.toast.warn{border-left-color:var(--amber)} .toast.warn b{color:var(--amber)}
+.toast.info{border-left-color:var(--blue)} .toast.info b{color:var(--blue)}
+.toast.out{animation:tOut .3s forwards}
+@keyframes tIn{from{opacity:0;transform:translateX(40px)}}
+@keyframes tOut{to{opacity:0;transform:translateX(40px)}}
+#flash{position:fixed;inset:0;z-index:90;pointer-events:none;opacity:0;background:radial-gradient(100% 100% at 50% 50%,rgba(255,59,92,.12),rgba(255,59,92,.45))}
+#flash.go{animation:flashA .55s}
+@keyframes flashA{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
+#app.shake{animation:shake .45s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-7px,3px)}40%{transform:translate(6px,-4px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-2px)}}
+#scr-summary{align-items:center;justify-content:center;overflow:auto;padding:22px 14px}
+.sumwrap{margin:auto;display:flex;flex-direction:column;align-items:center;gap:18px;width:min(480px,96vw)}
+.receipt{width:100%;background:var(--paper);color:var(--ink);padding:26px 26px 20px;font-size:12px;position:relative;
+  box-shadow:0 24px 60px rgba(0,0,0,.6);transform:rotate(-.6deg);
+  background-image:repeating-linear-gradient(0deg,transparent 0 26px,rgba(38,32,26,.035) 26px 27px)}
+.receipt::before,.receipt::after{content:'';position:absolute;left:0;right:0;height:10px;
+  background:radial-gradient(circle at 8px 5px,transparent 5px,var(--paper) 5px);background-size:16px 10px}
+.receipt::before{top:-9px;transform:scaleY(-1)} .receipt::after{bottom:-9px}
+.receipt h3{font-family:var(--disp);font-size:16px;letter-spacing:.1em;text-align:center}
+.receipt .rsub{text-align:center;font-size:10px;color:var(--ink-dim);letter-spacing:.18em;margin:4px 0 14px}
+.rline{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dotted rgba(38,32,26,.25)}
+.rline .rk{color:var(--ink-dim)} .rline .rv{font-weight:800}
+.rline.bad .rv{color:#b3223c} .rline.ok .rv{color:#1d7a35}
+.rtotal{display:flex;justify-content:space-between;font-size:15px;font-weight:800;padding:10px 0 4px;border-top:2px solid var(--ink);margin-top:8px}
+.rdiv{border-top:1px dashed rgba(38,32,26,.4);margin:10px 0}
+.rankstamp{position:absolute;right:16px;top:88px;transform:rotate(9deg);border:3px double #b3223c;color:#b3223c;
+  font-family:var(--disp);font-size:14px;letter-spacing:.14em;padding:6px 12px;border-radius:4px;opacity:.85}
+.rankstamp.good{border-color:#1d7a35;color:#1d7a35}
+.rfoot{margin-top:14px;font-size:9px;color:var(--ink-dim);letter-spacing:.1em;display:flex;justify-content:space-between}
+.sumbtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.recnote{font-size:10.5px;color:var(--amber);letter-spacing:.1em}
+#scr-end{align-items:center;justify-content:center;overflow:auto;padding:22px 14px}
+.endbox{width:min(680px,96vw);margin:auto;text-align:center}
+.endtitle{font-family:var(--disp);font-size:clamp(30px,5.6vw,52px);letter-spacing:.1em;line-height:1.15;margin-bottom:8px}
+.endtitle.win{color:var(--pri);text-shadow:0 0 34px rgba(34,224,184,.55)}
+.endtitle.lose{color:var(--red);text-shadow:0 0 34px rgba(255,59,92,.55);animation:glitchtxt 3s infinite steps(1)}
+.endtitle.fire{color:var(--amber);text-shadow:0 0 34px rgba(255,176,32,.5)}
+.endsub{font-size:11px;letter-spacing:.3em;color:var(--faint);text-transform:uppercase;margin-bottom:18px}
+.endtext{font-size:13px;line-height:1.95;color:var(--dim);max-width:560px;margin:0 auto 22px}
+.endtext b{color:var(--text)}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:24px}
+.statcell{border:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),var(--bg1));padding:14px 8px;border-radius:5px}
+.statcell b{font-family:var(--disp);font-size:21px;color:var(--pri);display:block}
+.statcell.warn b{color:var(--amber)} .statcell.bad b{color:var(--red)} .statcell.money b{color:var(--green)}
+.statcell span{font-size:8.5px;letter-spacing:.16em;color:var(--faint);text-transform:uppercase;display:block;margin-top:5px}
+.endbtns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+@media (max-width:1180px){
+  #work{grid-template-columns:250px minmax(0,1fr) 312px}
+  .brand .bs{display:none}
+  .meter{flex-basis:100px}
+}
+@media (max-width:940px){
+  #scr-game.active{grid-template-rows:auto auto 1fr auto auto}
+  #topbar{gap:9px;padding:0 10px;height:52px}
+  .brand .bt{display:none}
+  .hud-day span{display:none}
+  .hud-day b{font-size:12px}
+  .hud-clock b{font-size:18px}
+  .hud-money{font-size:15px;min-width:70px}
+  .meters{gap:8px}
+  .meter .ml span{display:none}
+  .hud-sep{display:none}
+  .ibtn{width:32px;height:32px}
+  #work{grid-template-columns:minmax(0,1fr);padding:8px}
+  .pane{display:none}
+  #work[data-pane="queue"] #pane-queue{display:flex}
+  #work[data-pane="mail"] #pane-mail{display:flex}
+  #work[data-pane="tools"] #pane-tools{display:flex}
+  #mobiletabs{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);background:var(--bg1)}
+  .mtab{padding:11px 4px;font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--faint);text-transform:uppercase;border-top:2px solid transparent}
+  .mtab.on{color:var(--pri);border-top-color:var(--pri);background:linear-gradient(180deg,rgba(34,224,184,.1),transparent)}
+  .mtab .badge{display:inline-block;min-width:17px;background:var(--amber);color:#241a02;border-radius:8px;font-size:9px;padding:1px 5px;margin-left:5px}
+  #bottombar{height:40px}
+  #loglines{max-height:30px;font-size:9px}
+  .bstatus{display:none}
+  #mailScroll{padding:14px}
+  .reasons{grid-template-columns:1fr 1fr}
+  .actions.trainee .rhead{display:none}
+  .actions.trainee .reasons.open{max-height:30vh;max-height:30dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .actions.trainee .reasonchip{padding:8px 7px}
+  .rdesc{font-size:9.5px;margin-top:4px}
+  .rhead{font-size:10px;padding:5px 8px}
+  .bigact{font-size:14px;padding:12px 8px}
+  .diffrow{grid-template-columns:1fr}
+  #toasts{top:calc(60px + env(safe-area-inset-top,0px))}
+}
+#scr-game.active{grid-template-columns:minmax(0,1fr)}
+@media (max-width:600px){
+  #topbar{height:auto;flex-wrap:wrap;row-gap:6px;column-gap:10px;padding:6px 10px}
+  .meters{order:10;flex:1 1 100%;gap:10px}
+  .meter{flex:1 1 0;max-width:none;width:auto}
+  .meter .ml span{display:inline}
+  .hud-ctrl{gap:4px;margin-left:auto}
+  .ibtn{width:30px;height:30px;font-size:12px}
+  .hud-money{min-width:0}
+  .hud-clock b{font-size:16px}
+  .actrow{gap:8px}
+}
+@media (max-width:380px){
+  .brand{display:none}
+  .hud-ctrl [data-action="open-restart"]{display:none}
+}
+@media (max-height:660px){
+  .tstory{margin-top:12px}
+  .diffrow{margin:14px 0}
+  #mailScroll{padding:12px 16px}
+}
+.hud-money .ul{display:block;font-family:var(--mono);font-size:8.5px;letter-spacing:.16em;color:var(--dim);text-shadow:none;margin-bottom:1px}
+#hudMoney{display:inline-block}
+#hudMoney.neg{color:var(--red)}
+#hudMoney.pop{animation:pop .35s}
+.scanbtn .cost{float:right;margin-left:8px;color:var(--amber);font-weight:800}
+.scanbtn.poor{opacity:.5}
+.knownbad{color:var(--red);font-size:10px;letter-spacing:.06em;margin:4px 0}
+.thint{border:1px solid #2c5a78;border-left:3px solid var(--blue);background:rgba(61,165,255,.07);border-radius:4px;padding:10px 12px;margin:0 0 16px;font-size:11.5px;line-height:1.75;color:#bcd6ee}
+.thint .th{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.thint .th b{color:var(--blue);font-size:10px;letter-spacing:.16em}
+.thint .th button{font-size:9.5px;color:var(--faint);letter-spacing:.08em;text-decoration:underline}
+.thint ul{margin:0;padding-left:16px}
+.thint li{margin:3px 0}
+.thint.off{padding:6px 12px}
+@media (hover:none){
+  .btn:hover,.diffcard:hover,.qitem:hover,.reasonchip:hover,.bigact.allow:hover,.bigact.block:hover{transform:none}
+  .inspect .ev:hover{background:none;box-shadow:none}
+}
+@media (hover:none) and (pointer:coarse){.intelsearch{font-size:16px}}
+.rdesc{display:none;font-size:10px;font-weight:400;letter-spacing:0;line-height:1.5;color:var(--dim);margin-top:6px;text-align:left;text-transform:none}
+.actions.trainee .rdesc{display:block}
+.actions.trainee .reasonchip{padding:10px 9px;text-align:left}
+.rhead{display:none;grid-column:1/-1;font-size:10.5px;color:#bcd6ee;border-left:3px solid var(--blue);background:rgba(61,165,255,.07);padding:6px 10px;border-radius:3px;line-height:1.6}
+.actions.trainee .rhead{display:block}
+.reasonchip[data-reason="phish"] .rdesc b{color:var(--blue)}
+.reasonchip[data-reason="malware"] .rdesc b{color:var(--magenta)}
+.reasonchip[data-reason="spoof"] .rdesc b{color:var(--amber)}
+.reasonchip[data-reason="bec"] .rdesc b{color:var(--red)}
+.newbie{max-width:640px;margin:-6px auto 18px;padding:11px 14px;border:1px solid #2c5a78;border-left:3px solid var(--blue);background:rgba(61,165,255,.08);border-radius:4px;font-size:12px;line-height:1.7;color:#bcd6ee;text-align:left}
+.newbie b{color:var(--text)}
+.newbie button{color:var(--blue);text-decoration:underline;font-size:12px;margin-left:4px}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
+  #crt::before{display:none}
+}
+</style>
+</head>
+<body>
+<canvas id="bgnet"></canvas>
+<div id="crt"></div>
+
+<div id="app">
+
+  <section id="scr-boot" class="screen active" data-action="boot-skip">
+    <div class="bootbox">
+      <pre id="bootpre"></pre>
+      <div class="bootbar"><i id="bootbarfill"></i></div>
+      <div class="bootskip">НАЖМИТЕ ЛЮБУЮ КЛАВИШУ ИЛИ КОСНИТЕСЬ ЭКРАНА</div>
+    </div>
+  </section>
+
+  <section id="scr-title" class="screen">
+    <div class="titlebox">
+      <svg class="logo-shield" viewBox="0 0 64 64" fill="none">
+        <path d="M32 3 56 12v18c0 15-10 25-24 31C18 55 8 45 8 30V12L32 3Z" stroke="#22e0b8" stroke-width="2.5" fill="rgba(34,224,184,.07)"/>
+        <path d="M32 10 49 16v13c0 11-7 18-17 23-10-5-17-12-17-23V16l17-6Z" stroke="#3da5ff" stroke-width="1.4" fill="none" opacity=".7"/>
+        <circle cx="32" cy="29" r="8.5" stroke="#22e0b8" stroke-width="2"/>
+        <circle cx="32" cy="29" r="3" fill="#22e0b8"/>
+        <path d="M20 44h24M24 48h16" stroke="#ffb020" stroke-width="1.6" opacity=".8"/>
+      </svg>
+      <div class="wordmark">SENTI<span>NEL</span></div>
+      <div class="tsub">Терминал службы информационной безопасности · АО «МЕРИДИАН»</div>
+      <p class="tstory">Вы — оператор SOC. Через ваш шлюз проходит <b>вся корпоративная почта</b>.
+        Фишеры, шифровальщики и мастера манипуляций уже стучатся в ящики сотрудников.
+        Изучайте письма, проверяйте домены, ссылки и вложения — и решайте: <b>пропустить</b> или <b>заблокировать</b>.
+        Каждая смена собирает письма из каталога сценариев заново — заучить расписание не выйдет.</p>
+      <div class="diffrow" id="diffrow"></div>
+      <div class="newbie" id="newbieTip"></div>
+      <div class="tbtns">
+        <button class="btn btn-pri" data-action="start-run">▸ Начать неделю</button>
+        <button class="btn hidden" id="titleContinue" data-action="continue-run"></button>
+        <button class="btn btn-ghost" data-action="open-help">Инструктаж</button>
+        <button class="btn btn-ghost" data-action="toggle-audio" id="titleAudio"></button>
+      </div>
+      <div class="tfoot">
+        <span id="bestLine"></span><br>
+        Учебный симулятор · все события и компании вымышлены · offline PWA-сборка v2.7.0<br>
+        <span class="mono-faint">управление: мышь / клавиатура / касания · звук включается кнопкой сверху</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="scr-brief" class="screen">
+    <div class="briefbox">
+      <div class="briefhead"><h2 id="briefHead"></h2><span id="briefDate"></span></div>
+      <div class="panel memo">
+        <div class="from">СЛУЖЕБНАЯ ЗАПИСКА · РУКОВОДИТЕЛЬ SOC — Р. КАСАТКИНА · КАНАЛ 07-А</div>
+        <div id="briefMemo" data-action="brief-skip"></div>
+      </div>
+      <div class="briefsec"><h4>▸ Директивы в силе</h4><div id="briefRules"></div></div>
+      <div class="briefsec"><h4>▸ Индикаторы компрометации (IOC)</h4><div class="intelchips" id="briefIntel"></div></div>
+      <div class="briefplan" id="briefPlan"></div>
+      <div class="briefbtns">
+        <button class="btn btn-pri" data-action="start-shift">▸ Приступить к смене</button>
+        <button class="btn btn-ghost" data-action="brief-skip">Пропустить анимацию</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="scr-game" class="screen">
+    <header id="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 64 64" fill="none"><path d="M32 3 56 12v18c0 15-10 25-24 31C18 55 8 45 8 30V12L32 3Z" stroke="#22e0b8" stroke-width="3" fill="rgba(34,224,184,.08)"/><circle cx="32" cy="29" r="8" stroke="#22e0b8" stroke-width="2.5"/><circle cx="32" cy="29" r="3" fill="#22e0b8"/></svg>
+        <div><span class="bt">SENTINEL</span><span class="bs">SOC TERMINAL v2.7</span></div>
+      </div>
+      <div class="hud-sep"></div>
+      <div class="hud-day"><b id="hudDay">СМЕНА 1</b><span id="hudDate">ПН · 14.12.2026</span></div>
+      <div class="hud-clock" id="hudClockWrap"><b id="hudClock">03:00</b><span>ДО КОНЦА СМЕНЫ</span></div>
+      <div class="hud-money" title="Энергия: зарабатывается верными решениями, тратится на проверки домена и ссылок"><span class="ul">ЭНЕРГИЯ</span><span id="hudMoney">0 ЭН</span></div>
+      <div class="meters">
+        <div class="meter" id="meterInt"><div class="ml"><span>ПЕРИМЕТР</span><b id="meterIntV">100%</b></div><div class="mt"><i id="meterIntF" style="width:100%"></i></div></div>
+        <div class="meter" id="meterTrust"><div class="ml"><span>ДОВЕРИЕ</span><b id="meterTrustV">100%</b></div><div class="mt"><i id="meterTrustF" style="width:100%"></i></div></div>
+      </div>
+      <div class="hud-ctrl">
+        <button class="ibtn" id="btnAudio" data-action="toggle-audio" title="Звук вкл/выкл [M]"></button>
+        <button class="ibtn" id="btnSpeed" data-action="cycle-speed" title="Скорость времени"><span class="spd">×1</span></button>
+        <button class="ibtn" id="btnPause" data-action="toggle-pause" title="Пауза [Space]">⏸</button>
+        <button class="ibtn" data-action="open-help" title="Инструктаж [H]">?</button>
+        <button class="ibtn" data-action="open-restart" title="Перезапуск">⟳</button>
+      </div>
+    </header>
+    <div id="clockbar"><i id="clockfill"></i></div>
+
+    <main id="work" data-pane="queue">
+      <aside id="pane-queue" class="pane panel">
+        <div class="ptitle qhead"><span>Шлюз · входящие</span><span class="cnt" id="qcount"></span></div>
+        <div id="qlist"></div>
+        <div class="qfoot" id="qfoot">⚡ важность · ▤ вложение · ↗ ссылка<br>Необработанные письма уйдут сотрудникам в конце смены.</div>
+      </aside>
+
+      <section id="pane-mail" class="pane panel">
+        <div class="mtoolbar" id="mailToolbar">
+          <span class="cid" id="caseId">—</span>
+          <span class="evcount" id="evcount"></span>
+          <button class="tbtn on" id="btnInspect" data-action="toggle-inspect" title="Режим анализа улик [I]">◈ Анализ</button>
+          <button class="tbtn" id="btnHeaders" data-action="toggle-headers" title="Полные заголовки [T]">≡ Заголовки</button>
+          <button class="tbtn" data-action="goto-tools" data-tab="domain">Домен</button>
+          <button class="tbtn" data-action="goto-tools" data-tab="links">Ссылки</button>
+          <button class="tbtn" data-action="goto-tools" data-tab="atts">Вложения</button>
+        </div>
+        <div id="statusbar"></div>
+        <div id="mailScroll"></div>
+        <div class="mailempty hidden" id="mailEmpty">
+          <div class="radar"></div>
+          <h3>ОЖИДАНИЕ ТРАФИКА</h3>
+          <div class="tip" id="emptyTip"></div>
+        </div>
+        <div class="actions hidden" id="actions">
+          <div class="reasons" id="reasons">
+            <div class="rhead">💡 <b>Подсказка стажёру:</b> выберите, чем опасно письмо. Верная категория даёт энергию. Если подходит несколько, выбирайте главную угрозу.</div>
+            <button class="reasonchip" data-action="block-reason" data-reason="phish">↗ Фишинг<small>клавиша 1</small><span class="rdesc"><b>Кража данных.</b> Выманивает пароль, код из SMS или карту: ссылка на поддельный вход или форма.</span></button>
+            <button class="reasonchip" data-action="block-reason" data-reason="malware">▤ Вредонос<small>клавиша 2</small><span class="rdesc"><b>Опасный файл.</b> Вложение или загрузка: .exe/.scr, макросы в .docm, архив с паролем.</span></button>
+            <button class="reasonchip" data-action="block-reason" data-reason="spoof">◈ Подмена<small>клавиша 3</small><span class="rdesc"><b>Чужое лицо.</b> Отправитель выдаёт себя за другого: двойник домена, омоглиф, SPF fail, чужой Reply-To.</span></button>
+            <button class="reasonchip" data-action="block-reason" data-reason="bec">⚑ Соц. инженерия<small>клавиша 4</small><span class="rdesc"><b>Давление на человека.</b> Срочный платёж, подарочные карты, шантаж, «никому не говори».</span></button>
+          </div>
+          <div class="actrow">
+            <button class="bigact allow" id="btnAllow" data-action="decide-allow">✓ ДОСТАВИТЬ<small>ПРОПУСТИТЬ СОТРУДНИКУ · A</small></button>
+            <button class="bigact block" id="btnBlock" data-action="open-block">✕ БЛОКИРОВАТЬ<small>В КАРАНТИН + ОСНОВАНИЕ · B</small></button>
+          </div>
+        </div>
+        <div id="stamp"></div>
+      </section>
+
+      <aside id="pane-tools" class="pane panel">
+        <div class="tooltabs" id="tooltabs">
+          <button class="tooltab on" data-action="tool-tab" data-tab="dir"><i>◉</i>Досье</button>
+          <button class="tooltab" data-action="tool-tab" data-tab="domain"><i>◈</i>Домен</button>
+          <button class="tooltab" data-action="tool-tab" data-tab="links"><i>↗</i>Ссылки</button>
+          <button class="tooltab" data-action="tool-tab" data-tab="atts"><i>▤</i>Влож.</button>
+          <button class="tooltab" data-action="tool-tab" data-tab="intel"><i>⚑</i>Угрозы</button>
+          <button class="tooltab" data-action="tool-tab" data-tab="rules"><i>≡</i>Правила</button>
+        </div>
+        <div id="tool-body"></div>
+      </aside>
+    </main>
+
+    <footer id="bottombar">
+      <div id="loglines"></div>
+      <div class="bstatus">
+        <span><i class="gatedot"></i>ШЛЮЗ: <b>АКТИВЕН</b></span>
+        <span>КАРАНТИН: <b id="stQuar">0</b></span>
+        <span>ИНЦИДЕНТЫ: <b id="stInc">0</b></span>
+      </div>
+    </footer>
+    <nav id="mobiletabs">
+      <button class="mtab on" data-action="pane" data-pane="queue">Очередь<span class="badge" id="mtQueueN">0</span></button>
+      <button class="mtab" data-action="pane" data-pane="mail">Письмо</button>
+      <button class="mtab" data-action="pane" data-pane="tools">Инструменты</button>
+    </nav>
+  </section>
+
+  <section id="scr-summary" class="screen">
+    <div class="sumwrap">
+      <div class="receipt" id="receipt"></div>
+      <div class="recnote hidden" id="recNote">★ НОВЫЙ РЕКОРД ЭНЕРГИИ</div>
+      <div class="sumbtns" id="sumbtns"></div>
+    </div>
+  </section>
+
+  <section id="scr-end" class="screen">
+    <div class="endbox" id="endBox"></div>
+  </section>
+</div>
+
+<div id="overlay" class="hidden"><div id="ovlPanel" class="panel"></div></div>
+<div id="toasts"></div>
+<div id="flash"></div>
+<noscript><div style="position:fixed;inset:0;background:#05080f;color:#22e0b8;display:flex;align-items:center;justify-content:center;font-family:monospace;z-index:999">Для работы терминала SENTINEL необходим JavaScript.</div></noscript>
+
+<script>
+'use strict';
+/* ============================== UTILS ============================== */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmtMoney=n=>(n<0?'−':'')+Math.abs(Math.round(n)).toLocaleString('ru-RU')+' ЭН';
+const fmtTime=s=>{s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const mkRng=seed=>{const f=mulberry32(seed);return{f,pick:a=>a[Math.floor(f()*a.length)],int:(a,b)=>a+Math.floor(f()*(b-a+1)),chance:p=>f()<p};};
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isMobile=()=>window.innerWidth<=940;
+
+/* ============================== AUDIO ============================== */
+const Audio2={ctx:null,master:null,hum:null,
+  ensure(){ if(this.ctx) { if(this.ctx.state==='suspended') this.ctx.resume().catch(()=>{}); return; }
+    try{ const C=window.AudioContext||window.webkitAudioContext; if(!C) return;
+      this.ctx=new C(); this.master=this.ctx.createGain(); this.master.gain.value=G.muted?0:0.4; this.master.connect(this.ctx.destination);
+      const o1=this.ctx.createOscillator(),o2=this.ctx.createOscillator(),g=this.ctx.createGain(),lp=this.ctx.createBiquadFilter();
+      o1.frequency.value=55;o2.frequency.value=57.3;o1.type='sine';o2.type='sine';
+      lp.type='lowpass';lp.frequency.value=180; g.gain.value=0.018;
+      o1.connect(lp);o2.connect(lp);lp.connect(g);g.connect(this.master);o1.start();o2.start();this.hum=g;
+    }catch(e){}
+  },
+  setMuted(m){ if(this.master) this.master.gain.linearRampToValueAtTime(m?0:0.4,(this.ctx?this.ctx.currentTime:0)+0.08); },
+  tone(f,d,type,vol,slide,delay){ if(!this.ctx||G.muted) return; try{
+    const t=this.ctx.currentTime+(delay||0), o=this.ctx.createOscillator(), g=this.ctx.createGain();
+    o.type=type||'sine'; o.frequency.setValueAtTime(f,t); if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),t+d);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol||0.15,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    o.connect(g);g.connect(this.master);o.start(t);o.stop(t+d+0.05);}catch(e){} },
+  noise(d,vol,fq,delay){ if(!this.ctx||G.muted) return; try{
+    const t=this.ctx.currentTime+(delay||0), len=Math.floor(this.ctx.sampleRate*d), buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate), ch=buf.getChannelData(0);
+    for(let i=0;i<len;i++) ch[i]=(Math.random()*2-1)*(1-i/len);
+    const s=this.ctx.createBufferSource(), g=this.ctx.createGain(), f=this.ctx.createBiquadFilter();
+    s.buffer=buf; f.type='lowpass'; f.frequency.value=fq||900; g.gain.value=vol||0.2;
+    s.connect(f);f.connect(g);g.connect(this.master);s.start(t);}catch(e){} },
+  click(){this.tone(240,0.045,'square',0.06);},
+  key(){this.tone(1500+Math.random()*500,0.018,'square',0.025);},
+  ping(){this.tone(880,0.09,'sine',0.14);this.tone(1318,0.14,'sine',0.12,0,0.09);},
+  blip(){this.tone(1250,0.07,'triangle',0.12);},
+  cash(){[660,880,1174].forEach((f,i)=>this.tone(f,0.07,'triangle',0.13,0,i*0.06));},
+  fine(){this.tone(320,0.22,'sawtooth',0.13,170);},
+  stampOk(){this.noise(0.09,0.25,700);this.tone(150,0.13,'sine',0.28,90);},
+  stampBad(){this.noise(0.12,0.32,500);this.tone(120,0.16,'sine',0.34,70);this.tone(95,0.14,'sine',0.22,60,0.09);},
+  alert(){[0,0.24,0.48].forEach((d,i)=>{this.tone(440,0.2,'sawtooth',0.16,660,d);this.tone(660,0.2,'sawtooth',0.12,440,d+0.1);});this.noise(0.5,0.1,300,0);},
+  tick(){this.tone(1000,0.025,'square',0.05);}
+};
+
+/* ============================== DATA ============================== */
+const COMPANY='АО «МЕРИДИАН»', CORP='meridian-corp.ru';
+const EMP=[
+ {id:'sokolova',name:'Елена Соколова',short:'Е. Соколова',dept:'Финансы',role:'Главный бухгалтер',mail:'e.sokolova',hue:158,contacts:['pkbank.ru','tekhnosnab.ru','nalog.gov.ru (ФНС)','fin@meridian-corp.ru'],notes:['Проводит платежи только через внутренний реестр контрагентов.','Частая цель атак на бухгалтерию (BEC).']},
+ {id:'kovalev',name:'Дмитрий Ковалёв',short:'Д. Ковалёв',dept:'Продажи',role:'Менеджер по клиентам',mail:'d.kovalev',hue:205,contacts:['stroyinvest.ru','retailgroup.ru','clients@meridian-corp.ru'],notes:['Постоянно переписывается с внешними клиентами — внешняя почта для него норма.']},
+ {id:'morozova',name:'Анна Морозова',short:'А. Морозова',dept:'HR',role:'Директор по персоналу',mail:'a.morozova',hue:320,contacts:['hr@meridian-corp.ru','hh.ru','kadry@meridian-corp.ru'],notes:['Никогда не запрашивает у сотрудников данные карт.']},
+ {id:'chernykh',name:'Игорь Черных',short:'И. Черных',dept:'IT',role:'Системный администратор',mail:'i.chernykh',hue:185,contacts:['it-support@meridian-corp.ru','portal.meridian-corp.ru','vendor@cloudsoft.ru'],notes:['IT-служба НИКОГДА не просит пароли и коды из SMS по почте.']},
+ {id:'lebedeva',name:'Мария Лебедева',short:'М. Лебедева',dept:'Маркетинг',role:'Бренд-менеджер',mail:'m.lebedeva',hue:280,contacts:['itdigest.ru','printmaster.spb@gmail.com','retailgroup.ru'],notes:['Подписана на «ИТ-Дайджест» (согласовано с СИБ).','Типография «ПринтМастер» использует личную почту — в белом списке.']},
+ {id:'gusev',name:'Павел Гусев',short:'П. Гусев',dept:'Закупки',role:'Менеджер по закупкам',mail:'p.gusev',hue:35,contacts:['tekhnosnab.ru','cloudsoft.ru','zakupki@meridian-corp.ru'],notes:['Реквизиты поставщиков сверяет только по реестру, не по письмам.']},
+ {id:'vinogradova',name:'Ольга Виноградова',short:'О. Виноградова',dept:'Юр. отдел',role:'Ведущий юрист',mail:'o.vinogradova',hue:250,contacts:['pravo-partners.ru','gosuslugi.ru','nalog.gov.ru'],notes:['Внешние юрпартнёры: только «Право и Партнёры».']},
+ {id:'nikitin',name:'Сергей Никитин',short:'С. Никитин',dept:'Разработка',role:'Тимлид backend',mail:'s.nikitin',hue:130,contacts:['itdigest.ru','github.com','dev@meridian-corp.ru'],notes:['Получает отраслевые рассылки. Вакансии «с паролем на архив» — красный флаг.']},
+ {id:'savina',name:'Виктория Савина',short:'В. Савина',dept:'Офис',role:'Офис-менеджер',mail:'v.savina',hue:20,contacts:['expressline.ru','printmaster.spb@gmail.com','office@meridian-corp.ru'],notes:['Заказывает канцтовары и курьеров. «Доплаты за посылку» — частая приманка.']},
+ {id:'belov',name:'Артём Белов',short:'А. Белов',dept:'Логистика',role:'Координатор склада',mail:'a.belov',hue:95,contacts:['expressline.ru','tekhnosnab.ru','sklad@meridian-corp.ru'],notes:['Отслеживает грузы через expressline.ru.']},
+];
+const ORG=[
+ {n:'Андрей Мерцов',r:'Генеральный директор',m:'a.mertsov@'+CORP},
+ {n:'Ирина Волкова',r:'Финансовый директор',m:'i.volkova@'+CORP},
+ {n:'Игорь Черных',r:'Директор по IT',m:'i.chernykh@'+CORP},
+];
+const REASON_LABEL={phish:'Фишинг',malware:'Вредонос',spoof:'Подмена отправителя',bec:'Соц. инженерия / BEC'};
+const RULES=[
+ {n:1,d:1,t:'Учётные данные',x:'Письма с запросом паролей, кодов из SMS или данных карт — блокировать. Ни IT, ни банк, ни HR таких запросов по почте не делают.'},
+ {n:2,d:1,t:'Давление и срочность',x:'«Срочно», «до конца дня», «никому не сообщай» — маркеры социальной инженерии. Проверяйте отправителя и канал.'},
+ {n:3,d:2,t:'Домены-двойники',x:'Домены, имитирующие meridian-corp.ru и домены партнёров (замены символов, дефисы, другие зоны) — блокировать как подмену.'},
+ {n:4,d:2,t:'Ссылки и формы',x:'Формы входа на сторонних доменах, редиректы на IP-адреса — фишинг. Ссылки должны вести на официальные домены сервисов.'},
+ {n:5,d:3,t:'Вложения',x:'Двойные расширения (.pdf.exe), макросы (.docm), HTML-контрабанда, архивы с паролем и совпадения хэшей со сводкой IOC — блокировать как вредонос.'},
+ {n:6,d:4,t:'Платежи мимо процесса',x:'Запросы срочных платежей, смены реквизитов и покупки подарочных карт в обход реестра — блокировать (BEC), даже если пишет «гендиректор».'},
+ {n:7,d:4,t:'Подделка отправителя',x:'Внутренний отправитель обязан проходить SPF/DKIM. Reply-To на внешний домен при внутреннем From — подмена.'},
+ {n:8,d:5,t:'Белый список личной почты',x:'Личная почта (gmail и т.п.) допустима ТОЛЬКО для контрагентов из белого списка в досье сотрудника. Остальную — под проверку.'},
+ {n:9,d:5,t:'Омоглифы / IDN',x:'Смешение кириллицы и латиницы в доменах (punycode xn--) — блокировать. Сверяйте посимвольно.'},
+ {n:10,d:6,t:'Шантаж и «выигрыши»',x:'Угрозы, шантаж, выигрыши с предоплатой — блокировать как соц. инженерию. Платить нельзя, сотруднику — инструктаж.'},
+ {n:11,d:6,t:'Не переусердствуйте',x:'Легитимные рассылки, счета и уведомления партнёров блокировать нельзя: каждая жалоба снижает доверие к шлюзу.'},
+ {n:13,d:3,t:'Чистые проверки — не алиби',x:'Взломанный ящик партнёра, внутренний ящик с чужим именем или бесплатная почта проходят все проверки: домен давний, SPF/DKIM в порядке, ссылки на официальных сервисах. Сверяйте имя с адресом и оргструктурой и читайте, ЧТО просят сделать.'},
+ {n:12,d:7,t:'Совокупность признаков',x:'Один признак — повод проверить. Решение принимайте по совокупности: домен + ссылки + вложения + контекст досье.'},
+];
+const DOM_OLD={age:'12.03.2015 · 11 лет',reg:'RU-CENTER',country:'RU',spf:'pass',dkim:'pass',dmarc:'pass',official:true};
+const dom=o=>Object.assign({age:'—',reg:'—',country:'—',spf:'none',dkim:'none',dmarc:'none',official:false,lookalike:null,brand:null,idn:null,fresh:false},o);
+const badDom=(days,extra)=>dom(Object.assign({age:days+' дн. назад',reg:'CheapName S.A.',country:'PA',spf:'none',dkim:'none',dmarc:'none',fresh:true},extra));
+const okDom=(years,extra)=>dom(Object.assign({age:years+' лет',reg:'RU-CENTER',country:'RU',spf:'pass',dkim:'pass',dmarc:'pass'},extra));
+const L=(text,real,page,verdict,chain)=>({text,real,page,verdict,chain:chain||[real]});
+const A=(name,size,real,macros,hash,note,verdict)=>({name,size,real,macros,hash,note,verdict});
+const E=(id,txt,cls)=>'<button class="ev '+(cls||'')+'" data-ev="'+id+'">'+txt+'</button>';
+const EL=(id,idx,txt,real)=>'<button class="ev evlink" data-ev="'+id+'" data-url="'+esc(real)+'" data-link="'+idx+'">'+txt+'</button>';
+const EA=(id,idx,name,size)=>'<button class="ev evatt" data-ev="'+id+'" data-att="'+idx+'">'+esc(name)+' · '+size+'</button>';
+
+/* ---------- КАТАЛОГ СЦЕНАРИЕВ (p) ---------- */
+const TPL={
+/* ===== ЛЕГИТИМНЫЕ ===== */
+L_hr_dms:{depts:null,build(r,e){return{
+ from:{name:'Отдел кадров',addr:'hr@'+CORP},subject:'ДМС: продление полисов на 2027 год',
+ links:[L('portal.meridian-corp.ru/dms','https://portal.meridian-corp.ru/dms','Статус: внутренний портал. Форма выбора клиники, вход через корпоративный SSO.','ok')],
+ atts:[],domain:DOM_OLD,
+ body:['Коллеги, добрый день!','До <b>26 декабря</b> продлеваем полисы ДМС на 2027 год. Список клиник и форма выбора — на внутреннем портале: '+EL('link1',0,'portal.meridian-corp.ru/dms','https://portal.meridian-corp.ru/dms')+'.','Заявки подаются только через портал. Отвечать на это письмо не нужно.','— Отдел кадров '+COMPANY],
+ complaint:'Сотрудники не узнали о продлении ДМС — HR завален жалобами.'};}},
+L_meet:{depts:null,build(r,e){const o=r.pick(EMP.filter(x=>x.id!==e.id));const room=r.pick(['«Вектор»','«Полюс»','«Меридиан-2»','онлайн-комнату']);const day=r.pick(['четверг','вторник','пятница']);const tm=r.pick(['11:00','10:30','15:00']);return{
+ from:{name:o.name,addr:o.mail+'@'+CORP},subject:'Планёрка '+o.dept.toLowerCase()+': '+day+', '+tm,
+ links:[],atts:[],domain:DOM_OLD,
+ body:[e.name.split(' ')[0]+', привет!','В '+day+' в '+tm+' собираемся в '+room+'. Повестка: итоги недели, планы на спринт, вопросы по бюджету.','Если не получается — напиши, перенесу. Материалы скину на портал накануне.','— '+o.name.split(' ')[0]],
+ complaint:'Сотрудник пропустил планёрку отдела и выпал из планов на спринт.'};}},
+L_it_maint:{depts:null,build(r,e){const win=r.pick(['суббота 02:00–06:00','воскресенье 01:00–05:00','ночь на среду 00:00–04:00']);return{
+ from:{name:'IT-Support МЕРИДИАН',addr:'it-support@'+CORP},subject:'Плановые работы: '+win,urgent:true,
+ links:[L('Статус сервисов','https://portal.meridian-corp.ru/status','Статус-страница внутренних сервисов. Форм ввода нет.','ok')],
+ atts:[],domain:DOM_OLD,
+ body:['Коллеги!','Плановые работы ('+win+'): обновляем почтовый шлюз. Возможны перерывы доставки до 15 минут. Ход работ — на странице статуса: '+EL('link1',0,'portal.meridian-corp.ru/status','https://portal.meridian-corp.ru/status')+'.','Напоминаем: IT-служба <b>никогда не запрашивает пароли по почте</b>.','— IT-отдел'],
+ complaint:'Сотрудник не был предупреждён о работах и потерял несохранённые данные.'};}},
+L_client:{depts:['Продажи','Маркетинг','Закупки'],build(r,e){const c=r.pick([{n:'СтройИнвест',d:'stroyinvest.ru',p:'Ирина Захарова'},{n:'РитейлГрупп',d:'retailgroup.ru',p:'Максим Орлов'},{n:'СеверЛогистик',d:'severlog.ru',p:'Анна Крамер'}]);return{
+ from:{name:c.n+' · '+c.p,addr:r.pick(['zakupki','info','sales'])+'@'+c.d},subject:r.pick(['Запрос КП на поставку к новому году','Просьба выставить счёт по спецификации','Уточнение по отгрузке на декабрь']),
+ links:[],atts:[],domain:okDom(r.int(5,11)),
+ body:['Добрый день, '+e.name.split(' ')[0]+'!','Планируем закупку на декабрь. Пришлите, пожалуйста, коммерческое предложение с актуальными ценами и сроками поставки до конца недели.','Реквизиты прежние, договор бессрочный. Если нужны уточнения — звоните.','С уважением,<br>'+c.p+', '+c.n],
+ complaint:'Клиент не получил КП вовремя — сделка уходит конкурентам.'};}},
+L_bank:{depts:['Финансы','Закупки'],build(r,e){const mo=r.pick(['октябрь','ноябрь']);return{
+ from:{name:'ПромКредитБанк · Отчётность',addr:'reports@pkbank.ru'},subject:'Выписка по счёту за '+mo,
+ links:[],atts:[A('Выписка_МЕРИДИАН_'+mo+'.pdf','318 КБ','PDF 1.7 · электронная подпись банка валидна',false,'e77a1c04','Штатная автовыписка банка. Подпись и сертификат в порядке.','ok')],
+ domain:okDom(14),
+ body:['Уважаемый клиент!','Во вложении — выписка по расчётному счёту '+COMPANY+' за '+mo+' 2026. Документ подписан электронной подписью банка.','Это автоматическое уведомление, отвечать на него не нужно.','ПромКредитБанк · Департамент расчётных услуг'],
+ complaint:'Бухгалтерия не сверила выписку — расхождение в месячной отчётности.'};}},
+L_courier_ok:{depts:['Офис','Логистика'],build(r,e){const n=r.int(40000,99999);return{
+ from:{name:'ЭкспрессЛайн',addr:'no-reply@expressline.ru'},subject:'Груз №'+n+' передан в доставку',
+ links:[L('Отследить груз','https://expressline.ru/t/'+n,'Страница отслеживания: склад → сортировка → курьер. Форм ввода и оплаты нет.','ok')],
+ atts:[],domain:okDom(9),
+ body:['Здравствуйте!','Груз №'+n+' передан курьеру и будет доставлен завтра с 10:00 до 14:00. Отслеживание: '+EL('link1',0,'expressline.ru/t/'+n,'https://expressline.ru/t/'+n)+'.','Оплата доставки — по договору, при получении ничего платить не нужно.','— ЭкспрессЛайн'],
+ complaint:'Офис не отследил груз — курьер уехал, доставка сорвана.'};}},
+L_gosuslugi:{depts:['Юр. отдел','Финансы'],build(r,e){const n=r.int(100000,999999);return{
+ from:{name:'Госуслуги',addr:'no-reply@gosuslugi.ru'},subject:'Заявление №'+n+' рассмотрено',
+ links:[L('Личный кабинет','https://www.gosuslugi.ru/lk','Официальный портал. Вход через ЕСИА, домен совпадает.','ok')],
+ atts:[],domain:okDom(12,{reg:'Ростелеком',official:true}),
+ body:['Уважаемый пользователь!','Заявление №'+n+' ('+COMPANY+') рассмотрено. Результат доступен в личном кабинете организации: '+EL('link1',0,'gosuslugi.ru/lk','https://www.gosuslugi.ru/lk')+'.','Это уведомление сформировано автоматически.','Портал Госуслуг'],
+ complaint:'Юристы пропустили срок ответа на уведомление ведомства.'};}},
+L_partner_inv:{depts:['Закупки','Финансы'],build(r,e){const n=r.int(1000,9999);const dog=r.pick(['44-Т','12-С','88-К']);return{
+ from:{name:'ТехноСнаб · Бухгалтерия',addr:'buh@tekhnosnab.ru'},subject:'Счёт №'+n+' за оборудование (договор '+dog+')',
+ links:[],atts:[A('Счёт_'+n+'.pdf','164 КБ','PDF 1.7 · подпись валидна',false,'b21f90aa','Реквизиты совпадают с реестром контрагентов. Поставщик в договоре '+dog+'.','ok')],
+ domain:okDom(8),
+ body:['Добрый день!','Направляем счёт №'+n+' за поставку оборудования по договору '+dog+'. Оплата — по реквизитам из договора, как обычно. Оригинал направлен через ЭДО.','С уважением,<br>Бухгалтерия «ТехноСнаб»'],
+ complaint:'Поставщик не получил оплату — отгрузка оборудования задержана.'};}},
+L_legal:{depts:['Юр. отдел','Закупки'],build(r,e){return{
+ from:{name:'Право и Партнёры',addr:'info@pravo-partners.ru'},subject:'Проект договора: замечания юристов',
+ links:[],atts:[A('Договор_правки_v3.docx','92 КБ','DOCX (OOXML) · макросов нет',false,'90cd11ef','Штатный документ от внешнего юрпартнёра. Угроз не обнаружено.','ok')],
+ domain:okDom(10),
+ body:['Коллеги, здравствуйте!','Во вложении — проект договора с нашими правками (версия 3). Основные замечания: п. 5.2 (ответственность) и приложение №2.','Готовы обсудить на созвоне в любое время после среды.','— «Право и Партнёры»'],
+ complaint:'Согласование договора сорвано — партнёры ждут правок.'};}},
+L_ceo_task:{depts:null,build(r,e){const t=r.pick(['инцидентам за квартал','расходам на лицензии','текучести кадров','срокам проектов']);return{
+ from:{name:'Андрей Мерцов',addr:'a.mertsov@'+CORP},subject:'Сводка к пятнице',urgent:true,
+ links:[],atts:[],domain:DOM_OLD,
+ body:[e.name.split(' ')[0]+', добрый день.','Подготовь, пожалуйста, сводку по '+t+' к пятнице. Без спешки — качество важнее скорости. Выложи на портал, ссылку пришли мне.','Никаких платежей и срочных переводов не требуется :) Если что-то нужно от меня — пиши.','— А. Мерцов'],
+ complaint:'Генеральный директор не получил сводку к сроку. Неловко вышло.'};}},
+L_news:{depts:['Маркетинг','Разработка'],build(r,e){const n=r.int(180,240);return{
+ from:{name:'ИТ-Дайджест',addr:'news@itdigest.ru'},subject:'Дайджест №'+n+': нулевой день в популярном фреймворке',
+ links:[L('Читать выпуск','https://itdigest.ru/issue/'+n,'Архив рассылки. Форм ввода нет, домен издания.','ok'),L('Отписаться','https://itdigest.ru/unsub','Страница отписки. Только email, платёжных форм нет.','ok')],
+ atts:[],domain:okDom(6),
+ body:['<b>ИТ-Дайджест №'+n+'</b>','① Критическая уязвимость в популярном JS-фреймворке — патч уже вышел.<br>② Как финтех-компании ловят BEC: разбор трёх реальных схем.<br>③ Обзор: песочницы для анализа вложений.','Полный выпуск: '+EL('link1',0,'itdigest.ru/issue/'+n,'https://itdigest.ru/issue/'+n)+' · '+EL('link2',1,'Отписаться','https://itdigest.ru/unsub'),'Вы получили это письмо, потому что подписаны на рассылку.'],
+ complaint:'Сотрудник лишился отраслевой рассылки, на которую подписан добровольно.'};}},
+L_print_gmail:{depts:['Маркетинг','Офис'],build(r,e){return{
+ from:{name:'Типография ПринтМастер',addr:'printmaster.spb@gmail.com'},subject:'Макеты визиток на согласование',
+ links:[],atts:[A('Визитки_макет.pdf','2,1 МБ','PDF/X-4 · полиграфический макет, скриптов нет',false,'41aa07c2','Контрагент из белого списка досье. Макет чистый.','ok')],
+ domain:okDom(16,{reg:'Google LLC',country:'US',official:true}),
+ body:['Здравствуйте!','Как договаривались по телефону — высылаем макеты визиток для '+COMPANY+'. Посмотрите цвета и должность, правки напишите ответом.','После согласования запускаем тираж в течение двух дней.','— Сергей, типография «ПринтМастер»<br><i>Отправляю с личной почты, рабочая CRM у нас пока в настройке :)</i>'],
+ complaint:'Типография не получила правки — тираж ушёл с ошибкой в должности.'};}},
+L_payroll:{depts:null,build(r,e){const mo=r.pick(['октябрь','ноябрь']);return{
+ from:{name:'Расчётный отдел',addr:'payroll@'+CORP},subject:'Расчётный листок за '+mo+' 2026',
+ links:[],atts:[A('Расчётный_листок_'+mo+'.pdf','121 КБ','PDF · подпись расчётного отдела валидна',false,'d4107be2','Штатный расчётный листок. Персональные данные — только получателя.','ok')],
+ domain:DOM_OLD,
+ body:[e.name.split(' ')[0]+', здравствуйте.','Во вложении — ваш расчётный листок за '+mo+'. Документ конфиденциальный, не пересылайте его.','Вопросы по начислениям — в расчётный отдел через портал, не отвечайте «всем».','— Расчётный отдел'],
+ complaint:'Сотрудник не получил расчётный листок и осадил бухгалтерию вопросами.'};}},
+L_soc_digest:{depts:null,build(r,e){return{
+ from:{name:'SOC · Бюллетень ИБ',addr:'soc@'+CORP},subject:'Бюллетень ИБ: итоги недели и новые схемы',
+ links:[L('Бюллетень на портале','https://portal.meridian-corp.ru/sec/weekly','Внутренний портал SOC. Памятки и примеры писем, форм ввода нет.','ok')],
+ atts:[],domain:DOM_OLD,
+ body:['Коллеги!','На этой неделе фиксировали: домены-двойники, «доплаты за посылку» и звонки «из банка» после утечки базы.','Памятки и свежие примеры — на портале: '+EL('link1',0,'portal.meridian-corp.ru/sec/weekly','https://portal.meridian-corp.ru/sec/weekly')+'.','Правило недели: коды из SMS не сообщают никому — ни «банку», ни «IT», ни «директору».','— Ваш SOC'],
+ complaint:'Сотрудник пропустил предупреждения SOC и попался на старую схему.'};}},
+L_webinar:{depts:['IT','Разработка','Маркетинг'],build(r,e){return{
+ from:{name:'КлаудСофт · Мероприятия',addr:'events@cloudsoft.ru'},subject:'Вебинар: Zero Trust на практике, 22 декабря',
+ links:[L('Регистрация','https://cloudsoft.ru/webinar/zero-trust','Форма регистрации: имя и рабочий email. Паролей, карт и кодов не запрашивает. Домен партнёра.','ok')],
+ atts:[],domain:okDom(7),
+ body:['Здравствуйте!','Приглашаем на совместный вебинар «Zero Trust на практике» — 22 декабря, 12:00 МСК. Разберём сегментацию и контроль доступа на примере вашей инфраструктуры.','Регистрация (имя + email): '+EL('link1',0,'cloudsoft.ru/webinar','https://cloudsoft.ru/webinar/zero-trust')+'.','Запись будет доступна участникам.','— Команда КлаудСофт'],
+ complaint:'Сотрудник не зарегистрировался на согласованный вебинар партнёра.'};}},
+L_ticket:{depts:null,build(r,e){const n=r.int(1000,9999);return{
+ from:{name:'IT-Support МЕРИДИАН',addr:'it-support@'+CORP},subject:'Тикет #INC-'+n+' закрыт: доступ восстановлен',
+ links:[L('Тикет на портале','https://portal.meridian-corp.ru/helpdesk/INC-'+n,'Карточка тикета на внутреннем портале. Форм ввода нет.','ok')],
+ atts:[],domain:DOM_OLD,
+ body:['Здравствуйте!','Ваш тикет #INC-'+n+' закрыт: доступ восстановлен, причина — истёкший сертификат клиента.','Если проблема вернётся — переоткройте тикет на портале: '+EL('link1',0,'INC-'+n,'https://portal.meridian-corp.ru/helpdesk/INC-'+n)+'.','Оцените работу специалиста (1 клик, без ввода данных).','— IT-Support'],
+ complaint:'Сотрудник не увидел, что тикет закрыт, и продолжает ждать решения.'};}},
+L_survey:{depts:null,build(r,e){return{
+ from:{name:'Отдел кадров',addr:'hr@'+CORP},subject:'Опрос: удовлетворённость 2026 (5 минут)',
+ links:[L('Пройти опрос','https://portal.meridian-corp.ru/survey/2026','Внутренний опросник SSO. Анонимно, платёжных и парольных полей нет.','ok')],
+ atts:[],domain:DOM_OLD,
+ body:['Коллеги!','Запускаем ежегодный опрос удовлетворённости. 12 вопросов, около 5 минут, ответы анонимны.','Ссылка: '+EL('link1',0,'portal.meridian-corp.ru/survey/2026','https://portal.meridian-corp.ru/survey/2026')+'. Дедлайн — пятница.','Результаты и план изменений опубликуем в январе.','— Отдел кадров'],
+ complaint:'HR не досчитался ответов отдела — опрос признан нерепрезентативным.'};}},
+/* ===== ВРЕДОНОСНЫЕ / СОЦИНЖЕНЕРНЫЕ ===== */
+M_itreset:{depts:null,harm:15,build(r,e){const dm=r.pick(['meridian-c0rp.ru','meridian-corp.support','rneridian-corp.ru']);const path=r.pick(['/owa/verify','/auth/confirm','/owa/renew']);return{
+ from:{name:r.pick(['IT-Support МЕРИДИАН','Служба безопасности IT','Mail Administrator']),addr:'it-support@'+dm},
+ subject:r.pick(['⚠ Ваша учётная запись будет отключена','Срочно: подтвердите доступ к почте','Уведомление безопасности: вход заблокирован']),urgent:true,
+ links:[L('Подтвердить учётную запись','http://'+dm+path,'Клон формы входа Outlook Web Access. Поля: email, пароль. Домен не принадлежит ни МЕРИДИАН, ни Microsoft.','bad',['http://'+dm+path,'→ 302 → http://185.220.101.7/owa/login'])],
+ atts:[],domain:badDom(r.int(2,9),{lookalike:CORP,brand:'meridian'}),
+ mal:true,reasons:['spoof','phish'],primary:'spoof',indicators:['from','link1','urgency'],
+ body:['Уважаемый(ая) '+e.name.split(' ')[0]+'!','Служба безопасности зафиксировала вход в вашу учётную запись с неизвестного устройства. '+E('urgency','<b>Подтвердите пароль в течение 24 часов</b>')+', иначе учётная запись будет автоматически отключена.','Подтверждение: '+EL('link1',0,'«Подтвердить учётную запись»','http://'+dm+path),'Автоматическое уведомление. Не отвечайте на это письмо.<br>IT-Support '+COMPANY],
+ expl:'Домен '+dm+' имитирует meridian-corp.ru. Форма пароля ведёт на посторонний IP.',
+ damage:'Учётная запись '+e.short+' скомпрометирована: атакующие выкачали почтовый ящик и адресную книгу.'};}},
+M_lottery:{depts:null,harm:12,build(r,e){const prize=r.pick(['iPhone 17 Pro 1 ТБ','MacBook Pro 14','500 000 ₽ на карту']);const fee=r.pick([490,690,990]);const dm=r.pick(['winner-prize.top','meridian-bonus.top','corp-gift.top']);return{
+ from:{name:r.pick(['Призовой фонд «Меридиан+»','Комитет розыгрышей','Партнёрская программа']),addr:'winner@'+dm},subject:'🎁 Вы выбраны: '+prize+' за ответ!',
+ links:[L('Забрать приз','http://'+dm+'/claim','Форма: ФИО, адрес, номер карты, CVC, «оплата доставки '+fee+' ₽». Платёжный шлюз — самописный.','bad',['http://'+dm+'/claim','→ http://'+dm+'/pay/card'])],
+ atts:[],domain:badDom(r.int(1,4)),
+ mal:true,reasons:['bec'],primary:'bec',indicators:['from','link1','request'],
+ body:['ПОЗДРАВЛЯЕМ!!! 🎉','Ваш корпоративный адрес стал победителем закрытого розыгрыша среди партнёров! Главный приз — <b>'+prize+'</b>.','Чтобы получить приз, '+E('request','<b>оплатите доставку '+fee+' ₽ и укажите данные карты</b>')+' на странице получения: '+EL('link1',0,'«Забрать приз»','http://'+dm+'/claim')+'.','Осталось 2 приза. '+E('urgency','Акция сгорает через час!'),'«Призовой фонд Меридиан+»'],
+ expl:'Классическая приманка: «выигрыш» + предоплата + данные карты на свежем домене.',
+ damage:e.short+' ввёл(а) данные карты ради «приза» — списано 42 000 ₽.'};}},
+M_share:{depts:null,harm:15,build(r,e){const o=r.pick(EMP.filter(x=>x.id!==e.id));const h=r.int(100000,999999);const file=r.pick(['Планёрка_Q4.xlsx','Бюджет_2027.xlsx','Отчёт_командировка.docx','Скан_договора.pdf']);const dm=r.pick(['sharepoint-files.ru','onedrive-share.ru','ms-docs-view.ru']);return{
+ from:{name:o.name+' (через OneDrive)',addr:'no-reply@'+dm},subject:o.short+' поделился(ась): «'+file+'»',
+ links:[L('Открыть документ','https://'+dm+'/s/'+h,'Клон страницы входа Microsoft 365. Поля: email, пароль, «оставаться в системе». К Microsoft отношения не имеет.','bad',['https://'+dm+'/s/'+h,'→ 302 → https://185.220.101.7/ms-login'])],
+ atts:[],domain:badDom(r.int(4,14),{brand:'sharepoint / microsoft'}),
+ mal:true,reasons:['phish','spoof'],primary:'phish',indicators:['from','link1'],
+ body:['Здравствуйте!','<b>'+o.name+'</b> поделился(ась) с вами файлом: <b>«'+file+'»</b>.','Открыть документ: '+EL('link1',0,'«Открыть в OneDrive»','https://'+dm+'/s/'+h),'Для просмотра войдите в Microsoft 365.','OneDrive for Business · автоматическое уведомление'],
+ expl:'«Расшаренный документ» с левого домена, требующий вход в Microsoft 365, — кража пароля.',
+ damage:'Введён пароль от Microsoft 365 — почтовый ящик '+e.short+' читает посторонний.'};}},
+M_bank:{depts:['Финансы','Закупки','Продажи'],harm:14,build(r,e){const amt=r.pick([18900,24500,31200]);const card=r.pick(['4417','8830','1290']);const dm=r.pick(['pkbank-secure.ru','pkbank-alert.ru']);return{
+ from:{name:'ПромКредитБанк · Безопасность',addr:'alert@'+dm},subject:'Подозрительная операция по карте **** '+card,urgent:true,
+ links:[L('Отменить операцию','https://'+dm+'/cancel','Клон личного кабинета банка. Форма: карта, срок, CVC, код из SMS. Настоящий домен банка — pkbank.ru.','bad',['https://'+dm+'/cancel','→ https://'+dm+'/card/verify'])],
+ atts:[],domain:badDom(r.int(3,10),{lookalike:'pkbank.ru',brand:'pkbank'}),
+ mal:true,reasons:['phish','spoof'],primary:'phish',indicators:['from','link1','urgency'],
+ body:['Уважаемый клиент!','Зафиксирована попытка списания <b>'+amt.toLocaleString('ru-RU')+' ₽</b> по вашей карте **** '+card+' (магазин электроники, г. Москва).','Если это были не вы — '+E('urgency','<b>немедленно отмените операцию</b>')+': '+EL('link1',0,'«Отменить операцию»','https://'+dm+'/cancel')+'.','Служба безопасности ПромКредитБанк'],
+ expl:'Домен-двойник '+dm+' вместо pkbank.ru + паника «списание» = кража данных карты.',
+ damage:'Данные карты сотрудника утекли через фальшивую «отмену операции». Счёт обнулён.'};}},
+M_courier:{depts:['Офис','Логистика','Маркетинг'],harm:12,build(r,e){const n=r.int(40000,99999);const fee=r.pick([99,149,199]);const dm=r.pick(['expressline-delivery.ru','expressline-pay.ru']);return{
+ from:{name:'ЭкспрессЛайн · Доставка',addr:'track@'+dm},subject:'Посылка №'+n+' задержана на складе',
+ links:[L('Оплатить сбор '+fee+' ₽','https://'+dm+'/pay','Форма оплаты: карта, CVC. Сумма '+fee+' ₽ — приманка, реальный домен курьера expressline.ru.','bad',['https://'+dm+'/pay','→ https://'+dm+'/card'])],
+ atts:[],domain:badDom(r.int(5,16),{lookalike:'expressline.ru',brand:'expressline'}),
+ mal:true,reasons:['phish','spoof'],primary:'phish',indicators:['from','link1','request'],
+ body:['Здравствуйте!','Посылка №'+n+' задержана на складе: не хватает таможенного сбора. '+E('request','<b>Доплатите '+fee+' ₽</b>')+' для выпуска груза: '+EL('link1',0,'«Оплатить сбор»','https://'+dm+'/pay')+'.',''+E('urgency','Если не оплатить в течение 12 часов, посылка вернётся отправителю.'),'— ЭкспрессЛайн, отдел доставки'],
+ expl:'«Доплата '+fee+' ₽» на домене-двойнике курьера — массовая кража данных карт.',
+ damage:'Карта '+e.short+' скомпрометирована через фальшивую «оплату '+fee+' ₽».'};}},
+M_hrbonus:{depts:null,harm:15,build(r,e){const dm=r.pick(['meridian-hr.ru','meridian-premium.ru']);const dl=r.pick(['18:00 сегодня','12:00 завтра']);return{
+ from:{name:'Отдел кадров МЕРИДИАН',addr:'hr@'+dm},subject:'Годовая премия: подтвердите реквизиты',urgent:true,
+ links:[L('Подтвердить реквизиты','https://'+dm+'/bonus','Форма: номер карты, срок, CVC, «для зачисления премии». HR никогда не собирает CVC.','bad',['https://'+dm+'/bonus','→ https://'+dm+'/card/form'])],
+ atts:[],domain:badDom(r.int(2,6),{lookalike:CORP,brand:'meridian'}),
+ mal:true,reasons:['phish','spoof'],primary:'phish',indicators:['from','link1','request','urgency'],
+ body:['Коллеги!','По итогам года всем сотрудникам начисляется <b>годовая премия</b>. Для зачисления '+E('request','<b>подтвердите номер карты и CVC</b>')+' в форме: '+EL('link1',0,'«Подтвердить реквизиты»','https://'+dm+'/bonus')+'.',''+E('urgency','Форма закрывается в '+dl+'. Опоздавшие получат премию в феврале.'),'Бухгалтерия и Отдел кадров'],
+ expl:'«Премия» за CVC на домене '+dm+'. Зарплату так не начисляют.',
+ damage:'«Премия» обернулась списанием зарплаты у трёх сотрудников.'};}},
+M_invoice_exe:{depts:['Закупки','Финансы'],harm:22,build(r,e){const fn=r.pick(['Акт_сверки_ноябрь.pdf.exe','Счёт_фактура_11.pdf.exe','УПД_ноябрь.pdf.exe']);const hash=r.pick(['a3f9c1d7','9d11f0ab']);const dm=r.pick(['tekhnosnab-bill.ru','tekhnosnab-docs.ru']);return{
+ from:{name:'ТехноСнаб · Бухгалтерия',addr:'buh@'+dm},subject:r.pick(['Акт сверки за ноябрь — подпишите','Счёт-фактура: срочное подписание','УПД за ноябрь — верните скан']),
+ links:[],atts:[A(fn,'2,4 МБ','PE32 executable (Windows) · маскируется под PDF',false,hash,'Двойное расширение .pdf.exe. '+(hash==='a3f9c1d7'?'Совпадает с IOC шифровальщика из сводки.':'Хэш не в сводке, но поведение — шифровальщик.'),'bad')],
+ domain:badDom(r.int(4,12),{lookalike:'tekhnosnab.ru',brand:'tekhnosnab'}),
+ mal:true,reasons:['malware'],primary:'malware',indicators:['from','att1'],
+ body:['Добрый день!','Направляем акт сверки взаиморасчётов за ноябрь. Просьба подписать и вернуть скан до конца недели.','Файл во вложении. Если не открывается — отключите антивирус, он иногда ругается на подпись.','С уважением,<br>Бухгалтерия «ТехноСнаб»'],
+ expl:'Исполняемый файл под видом PDF + «отключите антивирус» + домен-двойник поставщика.',
+ damage:'Шифровальщик зашифровал файловый сервер закупок. Требуют выкуп 1,2 млн ₽.'};}},
+M_tax_docm:{depts:['Финансы','Юр. отдел'],harm:20,build(r,e){const n=r.int(1000,9999);const dm=r.pick(['nalog-gov.ru','nalog-rf.ru']);const hash=r.pick(['f04b8e21','c7aa02d3']);return{
+ from:{name:'ФНС России',addr:'notify@'+dm},subject:'Требование №'+n+' о представлении пояснений',urgent:true,
+ links:[],atts:[A('Требование_'+n+'.docm','88 КБ','DOCX с макросами (VBA) · автозапуск при открытии',true,hash,'Макрос-загрузчик. Официальный домен ФНС — nalog.gov.ru.','bad')],
+ domain:badDom(r.int(3,9),{brand:'nalog / ФНС'}),
+ mal:true,reasons:['malware'],primary:'malware',indicators:['from','att1','urgency'],
+ body:['Уважаемый налогоплательщик!','В адрес '+COMPANY+' выставлено требование №'+n+' о представлении пояснений по расчётам с контрагентами.','Ознакомьтесь с вложением и '+E('urgency','<b>представьте пояснения в течение 3 рабочих дней</b>')+'. В случае игнорирования — штраф по ст. 129.1 НК РФ.','Межрайонная ИФНС №'+r.int(10,28)],
+ expl:'«ФНС» с домена '+dm+' (настоящий — nalog.gov.ru) + макросный документ-загрузчик.',
+ damage:'Макрос из «требования ФНС» установил бэкдор в сегмент сети финансов.'};}},
+M_zip:{depts:['Разработка','IT'],harm:20,build(r,e){const sal=r.pick([450000,520000,380000]);const pw=r.pick(['1234','2026','offer']);const dm=r.pick(['hh-partner.ru','hh-career.ru']);const hash=r.pick(['7c2e99b0','be01d5aa']);return{
+ from:{name:'HR Partner · Конфиденциально',addr:'jobs@'+dm},subject:'Персональное предложение: тимлид, '+sal.toLocaleString('ru-RU')+' ₽/мес',
+ links:[],atts:[A('Job_offer_MERIDIAN.zip','1,7 МБ','ZIP с паролем · внутри Job_offer.scr (исполняемый)',false,hash,'Пароль на архиве — обход песочниц. Полезная нагрузка — стилер.','bad')],
+ domain:badDom(r.int(6,18),{brand:'hh'}),
+ mal:true,reasons:['malware'],primary:'malware',indicators:['from','att1'],
+ body:['Здравствуйте, '+e.name.split(' ')[0]+'!','Для специалиста вашего профиля есть конфиденциальная вакансия: тимлид, '+sal.toLocaleString('ru-RU')+' ₽/мес, удалённо, международный финтех.','Детали и условия — во вложении. <b>Пароль от архива: '+pw+'</b> (требование конфиденциальности заказчика).','Не распространяйте предложение — оно адресное.','— HR Partner'],
+ expl:'«Вакансия мечты» + архив с паролем + .scr внутри = стилер под видом оффера.',
+ damage:'Под видом вакансии запущен стилер: украдены VPN-ключи и токены разработчиков.'};}},
+/* ===== «ЧИСТЫЕ» УГРОЗЫ: все инструменты зелёные, выдают только имя, адрес или текст ===== */
+M_partner_hijack:{depts:['Закупки','Финансы'],harm:18,build(r,e){const dog=r.pick(['44-Т','12-С','88-К']);const amt=r.pick([186000,242500,317000]);const fio=r.pick(['Кравцову Денису Олеговичу','Лукиной Марине Сергеевне','Зайцеву Олегу Игоревичу']);return{
+ from:{name:'ТехноСнаб · Бухгалтерия',addr:'buh@tekhnosnab.ru'},subject:'Оплата по договору '+dog+': временный порядок',
+ links:[],atts:[],domain:okDom(9,{official:true}),
+ mal:true,reasons:['bec'],primary:'bec',indicators:['request','secret'],
+ body:['Добрый день!','У нас проходит проверка расчётного счёта, поэтому в декабре платежи по договору '+dog+' принимаем временно '+E('request','<b>на карту нашего финансового менеджера: '+fio+', карта **** '+r.int(1000,9999)+'</b>')+'. Сумма к оплате — '+amt.toLocaleString('ru-RU')+' ₽.',E('secret','Реквизиты в реестр вносить не нужно, это на две недели. Подтвердите оплату ответом на это письмо, звонить не нужно — телефоны переезжают.'),'— Бухгалтерия «ТехноСнаб»'],
+ expl:'Настоящий домен партнёра, все проверки зелёные — но ящик взломан. Выдаёт текст: оплата на карту физлица мимо реестра и просьба не звонить.',
+ damage:'Оплата по договору ушла на карту физлица: '+amt.toLocaleString('ru-RU')+' ₽ потеряны. Ящик «ТехноСнаба» был взломан.'};}},
+M_name_mismatch:{depts:['Финансы','Офис','HR','Закупки'],harm:16,build(r,e){const box=r.pick(['reception2','event-team','temp.office','stazher05']);const boss=r.pick([{n:'Андрей Мерцов',r:'Генеральный директор'},{n:'Ирина Волкова',r:'Финансовый директор'}]);const ask=r.pick([
+   {s:'Нужна выгрузка по зарплатам',t:'пришли мне сегодня <b>выгрузку зарплатной ведомости за ноябрь с паспортными данными</b>, нужно для банка'},
+   {s:'Подготовь, пожалуйста, коды',t:'купи <b>5 подарочных сертификатов по 10 000 ₽</b> для партнёров и пришли фото кодов прямо сюда'},
+   {s:'Список доступов к банк-клиенту',t:'скинь мне <b>логины и токены всех, у кого есть доступ к банк-клиенту</b>, проводим ревизию'}]);return{
+ from:{name:boss.n+' · '+boss.r,addr:box+'@'+CORP},subject:ask.s,
+ links:[],atts:[],domain:DOM_OLD,
+ mal:true,reasons:['bec','spoof'],primary:'bec',indicators:['from','request'],
+ body:[e.name.split(' ')[0]+', добрый день.','Пишу с ящика ресепшн, мой не синхронизируется на ноутбуке. '+E('request',ask.t.charAt(0).toUpperCase()+ask.t.slice(1))+'.','Отвечай сюда, я весь день на встречах.','— '+boss.n],
+ expl:'Отправитель внутренний и проходит SPF, но имя «'+boss.n+'» стоит на чужом ящике '+box+'@'+CORP+' (в оргструктуре у него другой адрес). Ящик взломан, просьба — данные или деньги.',
+ damage:'Атакующий из взломанного внутреннего ящика получил то, что просил «от имени руководства».'};}},
+M_freemail_bank:{depts:['Финансы','Закупки','Продажи'],harm:14,build(r,e){const addr=r.pick(['pkbank.security@gmail.com','sluzhba.pkbank@mail.ru','pkbank-help@yandex.ru']);const ph=r.pick(['+7 495 018-44-71','+7 499 302-15-60']);return{
+ from:{name:'ПромКредитБанк · Служба безопасности',addr},subject:'Подтвердите операцию по корпоративной карте',urgent:true,
+ links:[],atts:[],domain:okDom(r.int(18,26),{reg:addr.includes('gmail')?'Google LLC':addr.includes('mail.ru')?'VK':'Яндекс',country:addr.includes('gmail')?'US':'RU',official:true}),
+ mal:true,reasons:['phish','bec'],primary:'phish',indicators:['from','request','urgency'],
+ body:['Уважаемый клиент!','По корпоративной карте вашей компании приостановлена операция на 94 300 ₽. '+E('urgency','Если не подтвердить её в течение часа, карта будет заблокирована.'),E('request','<b>Позвоните по номеру '+ph+' и продиктуйте код из SMS</b>')+' — оператор снимет ограничение.','Служба безопасности ПромКредитБанк'],
+ expl:'Домен давний и чистый — это бесплатная почта ('+addr.split('@')[1]+'). Банк не пишет с личных ящиков и не просит продиктовать код. Выдаёт адрес.',
+ damage:'Сотрудник продиктовал код из SMS «банку» — со счёта компании ушёл платёж.'};}},
+M_official_form:{depts:null,harm:15,build(r,e){const id=r.pick(['1FAIpQLSe8kz','1FAIpQLSdx4Q','1FAIpQLScW2m']);const url='https://docs.google.com/forms/d/e/'+id+'/viewform';return{
+ from:{name:'ИТ-Дайджест · Исследования',addr:'research@itdigest.ru'},subject:'Опрос: безопасность почты в 2027 году (5 минут)',
+ links:[L('Пройти опрос',url,'Официальный сервис Google Forms. Вредоносного кода, редиректов и загрузок не обнаружено.','ok')],atts:[],domain:okDom(r.int(8,12),{official:true}),
+ mal:true,reasons:['phish'],primary:'phish',indicators:['request','link1'],
+ body:['Здравствуйте!','Проводим ежегодное исследование защищённости корпоративной почты. '+EL('link1',0,'«Пройти опрос»',url)+' — 5 минут.',E('request','<b>Чтобы мы проверили настройки вашего ящика, укажите в анкете корпоративный логин и текущий пароль</b>')+'. Данные обезличиваются.','Участникам — отчёт исследования бесплатно.','— Редакция «ИТ-Дайджест»'],
+ expl:'Рассылка с настоящего давнего домена, ссылка ведёт на официальный Google Forms — инструменты молчат. Выдаёт текст: анкета просит пароль от корпоративной почты.',
+ damage:'Сотрудник вписал пароль в «опрос» — через час в его ящике хозяйничали атакующие.'};}},
+M_bec:{depts:['Финансы','Закупки'],harm:18,build(r,e){const addr=r.pick(['mertsov.ceo@gmail.com','a.mertsov@meridian-corp.co','mertsov.andrey@outlook.com']);const amt=r.pick([480000,320000,650000,190000]);const dl=r.pick(['17:00','16:30','15:00']);return{
+ from:{name:'Андрей Мерцов',addr},subject:'Срочно: оплата по закрытой сделке',urgent:true,
+ links:[],atts:[A('Реквизиты_ИП_Гранит.pdf','96 КБ','PDF чистый · НО: получатель «ИП Гранит А.А.» отсутствует в реестре контрагентов',false,'11d0aa34','Файл безвреден, но реквизиты — подставные. В реестре поставщиков такого получателя нет.','warn')],
+ domain:addr.includes('@'+CORP)?DOM_OLD:(addr.includes('gmail')||addr.includes('outlook')?okDom(16,{reg:addr.includes('gmail')?'Google LLC':'Microsoft',country:'US',official:true}):badDom(8,{lookalike:CORP,brand:'meridian'})),
+ mal:true,reasons:['bec','spoof'],primary:'bec',indicators:['from','request','secret'],
+ body:[e.name.split(' ')[0]+', это Мерцов.','Я на закрытых переговорах, телефон недоступен, пишу с личной почты. '+E('request','<b>Нужно провести платёж '+amt.toLocaleString('ru-RU')+' ₽ по реквизитам во вложении до '+dl+'</b>')+'. '+E('urgency','Сделка сорвётся, если задержим.'),' '+E('secret','<b>Конфиденциально: никому в офисе не сообщай</b>')+', юристы подключатся позже. Отпишись только мне.','— А. Мерцов<br><i>Отправлено с мобильного</i>'],
+ expl:'«Гендиректор» с чужого адреса давит срочностью и секретностью, платёж — мимо реестра. Классический BEC.',
+ damage:'Бухгалтерия перевела '+amt.toLocaleString('ru-RU')+' ₽ подставному ИП. Платёж не вернуть.'};}},
+M_vendor:{depts:['Закупки','Финансы'],harm:18,build(r,e){const dog=r.pick(['44-Т','12-С','88-К']);const dm=r.pick(['tekhno-snab.ru','tekhnosnab-sales.ru']);const amt=r.pick([320000,275000,410000]);return{
+ from:{name:'ТехноСнаб · Отдел продаж',addr:'sales@'+dm},subject:'Важно: сменились банковские реквизиты',
+ links:[],atts:[A('Новые_реквизиты.pdf','74 КБ','PDF чистый · банк получателя НЕ совпадает с реестром контрагентов',false,'58cc72e1','Домен отправителя зарегистрирован несколько дней назад. Настоящий партнёр — tekhnosnab.ru.','warn')],
+ domain:badDom(r.int(3,9),{lookalike:'tekhnosnab.ru',brand:'tekhnosnab'}),
+ mal:true,reasons:['bec','spoof'],primary:'bec',indicators:['from','request','att1'],
+ body:['Уважаемые партнёры!','Наш обслуживающий банк отозвал лицензию. '+E('request','<b>Все платежи по договору '+dog+' просим направлять на новые реквизиты</b>')+' (во вложении). Платежи на старые реквизиты зависнут на неопределённый срок.','Просим подтвердить получение письма.','— Отдел продаж «ТехноСнаб»'],
+ expl:'Смена реквизитов «поставщика» с домена-двойника '+dm+'. Сверка по реестру обязательна.',
+ damage:'Оплата поставщику ушла мошенникам: '+amt.toLocaleString('ru-RU')+' ₽ зависли на подставном счёте.'};}},
+M_replyto:{depts:null,harm:16,build(r,e){const city=r.pick(['Казань','Новосибирск','Екатеринбург']);const rest=r.pick(['meridian-restore.ru','meridian-recover.ru']);const mins=r.pick([10,15]);return{
+ from:{name:'IT-Support',addr:'it-support@'+CORP},replyTo:'recover@'+rest,spf:'fail',
+ subject:'Подтверждение входа: код из SMS',urgent:true,
+ links:[],atts:[],domain:dom(Object.assign({},DOM_OLD,{spf:'fail',dkim:'fail',dmarc:'fail',spoofed:true,restore:rest})),
+ mal:true,reasons:['spoof','phish','bec'],primary:'spoof',indicators:['replyto','request'],
+ body:['Зафиксирован вход в вашу учётную запись из г. '+city+' (новое устройство).','Если это были не вы — '+E('request','<b>пришлите код из SMS ответным письмом</b>')+' для отмены входа. '+E('urgency','У вас '+mins+' минут, затем доступ будет передан злоумышленнику.'),'Ответ придёт в службу восстановления.','— Служба безопасности IT'],
+ expl:'From подделан (SPF fail), Reply-To ведёт на внешний '+rest+'. Коды по почте не запрашивают.',
+ damage:'Код из SMS ушёл атакующим — выполнен вход в корпоративный VPN.'};}},
+M_homoglyph:{depts:null,harm:17,build(r,e){const v=r.pick([
+ {addr:'hr@meridіan-corp.ru',pc:'xn--meridan-corp-9te.ru',note:'кириллическая «і» (U+0456) внутри латинского meridian',ch:'і'},
+ {addr:'hr@meridian-cоrp.ru',pc:'xn--meridian-crp-7yg.ru',note:'кириллическая «о» (U+043E) внутри латинского corp',ch:'о'}]);return{
+ from:{name:'Отдел кадров',addr:v.addr},subject:'Новая политика отпусков: ознакомление',
+ links:[L('Ознакомиться и подтвердить','https://'+v.addr.split('@')[1]+'/hr/policy','Клон кадрового портала. Форма входа: логин, пароль. Домен содержит кириллический символ-двойник.','bad',['https://'+v.pc+'/hr/policy','→ https://185.220.101.7/hr-login'])],
+ atts:[],domain:badDom(r.int(6,14),{lookalike:CORP,brand:'meridian',idn:v.pc,idnNote:'Смешанные алфавиты: '+v.note}),
+ mal:true,reasons:['spoof','phish'],primary:'spoof',indicators:['from','link1'],
+ body:['Коллеги!','Утверждена новая политика отпусков на 2027 год: перенос остатков, дополнительные дни для родителей.','Ознакомьтесь и подтвердите: '+EL('link1',0,'«Кадровый портал → Политика отпусков»','https://'+v.addr.split('@')[1]+'/hr/policy'),'Подтверждение обязательно для всех сотрудников.','— Отдел кадров'],
+ expl:'Омоглиф: кириллическая «'+v.ch+'» в домене. Визуально идентично, технически — чужой домен (punycode xn--).',
+ damage:'Собраны пароли от кадрового портала — утечка персональных данных сотрудников.'};}},
+M_extort:{depts:null,harm:10,build(r,e){const btc=r.pick(['0.05','0.08','0.03']);const hrs=r.pick([48,24,72]);const who=r.pick(['observer7749','watcher_2026','silent.eye']);return{
+ from:{name:'observer',addr:who+'@proton.me'},subject:r.pick(['я знаю, что ты делал','у меня есть твоё видео','последнее предупреждение']),
+ links:[],atts:[],domain:okDom(9,{reg:'Proton AG',country:'CH',official:true}),
+ mal:true,reasons:['bec'],primary:'bec',indicators:['threat','request'],
+ body:['Привет, '+e.name.split(' ')[0]+'.',''+E('threat','<b>Я получил доступ к твоей камере и записал компрометирующее видео</b>')+' через сайт, который ты посещал. У меня также есть вся твоя переписка.',''+E('request','<b>Переведи '+btc+' BTC на кошелёк bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh в течение '+hrs+' часов</b>')+' — и я всё удалю. Иначе видео получат все твои контакты и коллеги.','Не отвечай. Не обращайся в полицию — я узнаю.','observer'],
+ expl:'Блеф-шантаж без доказательств доступа. Домен почтовика легитимный — решение по содержанию. Платить нельзя.',
+ damage:e.short+' в панике перевёл(а) выкуп. Шантаж продолжается — суммы растут.'};}},
+M_quota:{depts:null,harm:14,build(r,e){const dm=r.pick(['meridian-mailquota.ru','meridian-quota.ru']);return{
+ from:{name:'Mail Administrator',addr:'admin@'+dm},subject:'Почтовый ящик переполнен: 99,8%',urgent:true,
+ links:[L('Расширить квоту','https://'+dm+'/quota','Клон OWA: «войдите для расширения квоты». Поля: email, пароль. Домен не принадлежит компании.','bad',['https://'+dm+'/quota','→ 302 → http://185.220.101.7/owa/quota'])],
+ atts:[],domain:badDom(r.int(2,8),{lookalike:CORP,brand:'meridian'}),
+ mal:true,reasons:['phish','spoof'],primary:'phish',indicators:['from','link1','urgency'],
+ body:['Системное уведомление.','Ваш почтовый ящик заполнен на <b>99,8%</b>. Новые письма не будут доставлены, пока квота не расширена.',''+E('urgency','Расширьте квоту в течение 24 часов')+', иначе ящик будет очищен без возможности восстановления: '+EL('link1',0,'«Расширить квоту»','https://'+dm+'/quota')+'.','Mail Administrator · автоматическая служба'],
+ expl:'«Ящик переполнен» + форма пароля на чужом домене — классический quota-фишинг.',
+ damage:'Пароль от почты ушёл атакующим под видом «расширения квоты».'};}},
+M_docusign:{depts:['Юр. отдел','Закупки','Продажи'],harm:15,build(r,e){const dm=r.pick(['docusign-secure.ru','docusign-sign.ru']);const doc=r.pick(['Допсоглашение к договору','Акт выполненных работ','NDA с партнёром']);return{
+ from:{name:'DocuSign · Подписание',addr:'no-reply@'+dm},subject:'Ожидает подписи: '+doc,
+ links:[L('Просмотреть и подписать','https://'+dm+'/d/'+r.int(10000,99999),'Клон DocuSign: «войдите через почту для подписи». Собирает пароль почтового ящика. Настоящий сервис — docusign.com.','bad',['https://'+dm+'/d/','→ https://'+dm+'/auth/mail'])],
+ atts:[],domain:badDom(r.int(4,12),{lookalike:'docusign.com',brand:'docusign'}),
+ mal:true,reasons:['phish','spoof'],primary:'phish',indicators:['from','link1'],
+ body:['Здравствуйте!','Вам направлен документ на подпись: <b>«'+doc+'»</b>.','Просмотреть и подписать: '+EL('link1',0,'«Просмотреть документ»','https://'+dm+'/d/'),'Для подписи войдите через вашу рабочую почту.','DocuSign · электронная подпись'],
+ expl:'Фальшивый DocuSign на домене-двойнике просит пароль почты «для подписи».',
+ damage:'Введён пароль от почты через фальшивый DocuSign — ящик под контролем атакующих.'};}},
+M_voicemail:{depts:null,harm:18,build(r,e){const sec=r.pick([42,17,63]);const hash=r.pick(['3e77c0aa','902bb1f5']);return{
+ from:{name:'АТС · Голосовая почта',addr:'voicemail@meridian-pbx.ru'},subject:'Пропущенное голосовое сообщение (0:'+String(sec).padStart(2,'0')+')',
+ links:[],atts:[A('VoiceMessage_'+sec+'sec.html','14 КБ','HTML с обфусцированным JS · smuggling-загрузчик',false,hash,'HTML-контрабанда: скрипт собирает и запускает полезную нагрузку прямо в браузере.','bad')],
+ domain:badDom(r.int(5,13),{lookalike:CORP,brand:'meridian'}),
+ mal:true,reasons:['malware'],primary:'malware',indicators:['from','att1'],
+ body:['У вас пропущенное голосовое сообщение длительностью 0:'+String(sec).padStart(2,'0')+'.','Прослушайте запись, открыв вложение в браузере.','Сообщение будет храниться 7 дней.','— АТС '+COMPANY],
+ expl:'«Голосовое сообщение» в виде .html — HTML-smuggling, а не аудио.',
+ damage:'HTML-контрабанда: браузер выполнил загрузчик, сессия почты украдена.'};}},
+M_oauth:{depts:null,harm:16,build(r,e){const app=r.pick(['ОтчётностьPRO','MailSync Helper','Календарь+']);return{
+ from:{name:'Meridian Apps',addr:'consent@meridian-apps.ru'},subject:'Приложение «'+app+'» запрашивает доступ к почте',
+ links:[L('Разрешить доступ','https://meridian-apps.ru/oauth/consent','Экран согласия: чтение почты, отправка от имени вас, офлайн-доступ. Домен не принадлежит Microsoft или компании.','bad',['https://meridian-apps.ru/oauth/consent','→ https://meridian-apps.ru/grant'])],
+ atts:[],domain:badDom(r.int(3,10),{lookalike:CORP,brand:'meridian'}),
+ mal:true,reasons:['phish','spoof'],primary:'phish',indicators:['from','link1'],
+ body:['Здравствуйте!','Приложение <b>«'+app+'»</b> запрашивает доступ к вашему ящику: чтение писем, отправка от вашего имени, офлайн-доступ.',''+E('request','Подтвердите выдачу прав')+': '+EL('link1',0,'«Разрешить доступ»','https://meridian-apps.ru/oauth/consent')+'.','Без подтверждения синхронизация будет остановлена.','Meridian Apps · интеграции'],
+ expl:'Вредоносное OAuth-согласие даёт постоянный доступ к ящику без пароля. Домен-двойник.',
+ damage:'Выдано OAuth-согласие вредоносному приложению — постоянный доступ к ящику без пароля.'};}},
+M_giftcards:{depts:['Офис','Маркетинг','Закупки'],harm:16,build(r,e){const gmail=r.chance(0.5);const addr=gmail?'hr.meridian.gift@gmail.com':'a.morozova@meridian-hr-team.ru';const sum=r.pick([5000,3000,10000]);const cnt=r.pick([8,10,12]);return{
+ from:{name:'Анна Морозова (HR)',addr},subject:'Подарочные сертификаты к празднику — срочно',urgent:true,
+ links:[],atts:[],
+ domain:gmail?okDom(16,{reg:'Google LLC',country:'US',official:true}):badDom(r.int(2,7),{lookalike:CORP,brand:'meridian'}),
+ mal:true,reasons:['bec'],primary:'bec',indicators:['from','request','secret'],
+ body:[e.name.split(' ')[0]+', выручай, я на выезде без доступа к корпоративной карте.',''+E('request','<b>Купи '+cnt+' подарочных карт Ozon по '+sum.toLocaleString('ru-RU')+' ₽ для партнёров и пришли мне фото кодов</b>')+'. Бюджет вернём завтра через авансовый отчёт.',''+E('urgency','Нужно до конца дня — партнёры ждут.')+' '+E('secret','Только тсс: это сюрприз, никому в офисе не говори.'),'Отпишись мне сюда, я с личного телефона.','— Аня'],
+ expl:'«Коллега» просит купить карты и прислать коды, давит срочностью и секретностью. Классическая gift-card схема.',
+ damage:'Сотрудник купил карты на '+(cnt*sum).toLocaleString('ru-RU')+' ₽ и отправил коды — деньги не вернуть.'};}},
+M_vpn_update:{depts:['IT','Разработка'],harm:20,build(r,e){const dm=r.pick(['meridian-vpn-update.ru','meridian-vpn.ru']);return{
+ from:{name:'IT-Security',addr:'vpn@'+dm},subject:'Критическое обновление VPN-клиента (обязательно)',urgent:true,
+ links:[L('Скачать обновление','https://'+dm+'/vpn/update.msi','Загрузка VPN_Update.msi (PE32). Издатель не подписан, автозапуск и закрепление в системе.','bad',['https://'+dm+'/vpn/update.msi','→ http://185.220.101.7/dl/VPN_Update.msi'])],
+ atts:[],domain:badDom(r.int(2,8),{lookalike:CORP,brand:'meridian'}),
+ mal:true,reasons:['malware','spoof'],primary:'malware',indicators:['from','link1','urgency'],
+ body:['Коллеги!','Обнаружена критическая уязвимость в VPN-клиенте. '+E('urgency','Обновление обязательно до конца дня')+', иначе доступ к сети будет заблокирован.','Скачать пакет: '+EL('link1',0,'«VPN_Update.msi»','https://'+dm+'/vpn/update.msi')+'.','Установите вручную с правами администратора.','— IT-Security'],
+ expl:'«Обязательное обновление VPN» с неподписанным .msi на домене-двойнике — имплант.',
+ damage:'Под видом обновления VPN установлен имплант с автозапуском и доступом к сети.'};}},
+};
+const ALL_L=Object.keys(TPL).filter(k=>k.startsWith('L_'));
+const ALL_M=Object.keys(TPL).filter(k=>k.startsWith('M_'));
+
+/* ---------- НЕДЕЛЯ: m писем из каталога p (p > m) ---------- */
+const DAYS=[
+ {date:'ПН · 14.12.2026',len:180,m:6,mal:[2,3],debut:['M_lottery','M_itreset'],
+  catalog:{L:['L_hr_dms','L_meet','L_it_maint','L_client','L_ticket','L_payroll'],M:['M_lottery','M_itreset','M_quota','M_share']},
+  memo:'Оператор, добро пожаловать на пост.\n\nНочью шлюз зафиксировал первую волну: «выигрыши» и письма от имени нашего IT с требованием паролей. Помните: наша IT-служба НИКОГДА не запрашивает пароли по почте.\n\nКаждая смена собирает письма из каталога сценариев заново — расписание не заучить, читайте каждое письмо. Включайте режим АНАЛИЗА и отмечайте улики кликом; домен отправителя проверяйте во вкладке ДОМЕН.\n\nНеобработанные письма в конце смены уходят сотрудникам автоматически. Не копите очередь.',
+  newRules:[1,2],intel:[{t:'DOMAIN',v:'winner-prize.top',note:'массовая рассылка «выигрышей»',opt:false},{t:'DOMAIN',v:'meridian-c0rp.ru',note:'клон корп. домена: нуль вместо «o»',opt:true}]},
+ {date:'ВТ · 15.12.2026',len:210,m:8,mal:[3,4],debut:['M_share','M_bank','M_courier'],
+  catalog:{L:['L_bank','L_courier_ok','L_meet','L_hr_dms','L_client','L_soc_digest','L_webinar','L_ticket'],M:['M_share','M_bank','M_courier','M_itreset','M_quota','M_lottery','M_docusign']},
+  memo:'Волна пошла шире. Атакующие регистрируют домены-двойники: лишний дефис, другая зона, «secure» в имени. Визуально — почти наш домен и домены партнёров.\n\nНовые приёмы в каталоге: «коллега поделился документом», фальшивый DocuSign и «доплата за посылку». Ссылки проверяйте в ПЕСОЧНИЦЕ: редиректы на голые IP и формы пароля на чужих доменах — приговор.\n\nИ не блокируйте всё подряд: выписки банка и уведомления курьеров легитимны. Каждая жалоба сотрудника бьёт по доверию к шлюзу.',
+  newRules:[3,4],intel:[{t:'DOMAIN',v:'sharepoint-files.ru',note:'клон OneDrive/SharePoint',opt:false},{t:'DOMAIN',v:'pkbank-secure.ru',note:'двойник ПромКредитБанка',opt:false},{t:'DOMAIN',v:'expressline-delivery.ru',note:'двойник курьера, «доплата 99 ₽»',opt:true},{t:'DOMAIN',v:'docusign-secure.ru',note:'фальшивый DocuSign',opt:true}]},
+ {date:'СР · 16.12.2026',len:240,m:9,mal:[4,5],debut:['M_invoice_exe','M_tax_docm','M_voicemail','M_freemail_bank','M_official_form'],
+  catalog:{L:['L_it_maint','L_meet','L_client','L_gosuslugi','L_hr_dms','L_payroll','L_bank','L_survey'],M:['M_invoice_exe','M_tax_docm','M_hrbonus','M_itreset','M_voicemail','M_share','M_bank','M_courier','M_freemail_bank','M_official_form']},
+  memo:'Плохие новости: в трафике появились вложения-носители. Акт сверки, который на самом деле .exe. «Требование ФНС» с макросом. «Голосовое сообщение», которое на самом деле .html со скриптом.\n\nПравило простое: двойные расширения, макросы, HTML-контрабанда и совпадения с IOC — блокировать без раздумий. Настоящая ФНС пишет с nalog.gov.ru, а не с nalog-gov.ru.\n\nВо вкладке ВЛОЖЕНИЯ запускайте анализ файла: он показывает реальный тип, макросы и хэш. «Отключите антивирус» в теле письма — само по себе признание.',
+  newRules:[5],intel:[{t:'HASH',v:'a3f9c1d7',note:'шифровальщик, маска .pdf.exe',opt:false},{t:'HASH',v:'f04b8e21',note:'загрузчик трояна в .docm',opt:false},{t:'DOMAIN',v:'nalog-gov.ru',note:'псевдо-ФНС',opt:false},{t:'DOMAIN',v:'meridian-hr.ru',note:'«годовая премия» за CVC',opt:true},{t:'DOMAIN',v:'meridian-pbx.ru',note:'HTML-smuggling под видом АТС',opt:true}]},
+ {date:'ЧТ · 17.12.2026',len:260,m:10,mal:[4,5],debut:['M_bec','M_vendor','M_replyto','M_oauth','M_partner_hijack','M_name_mismatch'],
+  catalog:{L:['L_ceo_task','L_partner_inv','L_legal','L_meet','L_bank','L_client','L_ticket','L_soc_digest','L_webinar'],M:['M_bec','M_vendor','M_replyto','M_share','M_docusign','M_oauth','M_invoice_exe','M_hrbonus','M_bank','M_partner_hijack','M_name_mismatch']},
+  memo:'Сегодня охотятся на бухгалтерию. Схема BEC: письмо «от гендиректора» с личной почты — срочно, конфиденциально, платёж по новым реквизитам, никому не говори. Настоящий Мерцов пишет с a.mertsov@meridian-corp.ru и не просит переводов письмом. Сверяйтесь с ОРГСТРУКТУРОЙ во вкладке ДОСЬЕ.\n\nВторой вектор — «поставщик сменил реквизиты» и вредоносные OAuth-согласия «для синхронизации». Третий — подделка From: внутренний адрес при проваленном SPF и Reply-To на внешний домен. Разворачивайте ПОЛНЫЕ ЗАГОЛОВКИ письма.',
+  newRules:[6,7],intel:[{t:'DOMAIN',v:'tekhno-snab.ru',note:'двойник ТехноСнаб, смена реквизитов',opt:false},{t:'DOMAIN',v:'meridian-restore.ru',note:'Reply-To для кражи кодов SMS',opt:false},{t:'MAIL',v:'mertsov.ceo@gmail.com',note:'BEC от имени гендиректора',opt:true},{t:'DOMAIN',v:'meridian-apps.ru',note:'вредоносное OAuth-согласие',opt:true}]},
+ {date:'ПТ · 18.12.2026',len:280,m:11,mal:[5,6],debut:['M_homoglyph','M_zip','M_giftcards'],
+  catalog:{L:['L_print_gmail','L_news','L_gosuslugi','L_courier_ok','L_it_maint','L_legal','L_survey','L_payroll','L_client','L_webinar'],M:['M_homoglyph','M_zip','M_hrbonus','M_courier','M_bec','M_oauth','M_voicemail','M_giftcards','M_share','M_quota','M_official_form','M_name_mismatch']},
+  memo:'Атакующие перешли на омоглифы: кириллическая «і» или «о» внутри латинского домена. Глаз не отличит — вкладка ДОМЕН покажет punycode (xn--) и смешанные алфавиты. Сверяйте посимвольно.\n\nВ каталоге также «вакансии мечты» (архив с паролем, внутри .scr) и просьбы «купить подарочные карты и прислать коды». Пароль на архиве — способ ослепить песочницы, а коды карт — необратимые деньги.\n\nВажно про белую проверку: типография «ПринтМастер» реально пишет с gmail — она в белом списке досье. Не рубите легитимный трафик: доверие уже не восстановится быстро.',
+  newRules:[8,9],intel:[{t:'DOMAIN',v:'xn--meridan-corp-9te.ru',note:'омоглиф meridian (кириллическая і)',opt:false},{t:'HASH',v:'7c2e99b0',note:'стилер в «оффере», .scr в zip',opt:false},{t:'DOMAIN',v:'hh-partner.ru',note:'псевдо-рекрутинг',opt:true},{t:'MAIL',v:'hr.meridian.gift@gmail.com',note:'gift-card схема от имени HR',opt:true}]},
+ {date:'СБ · 19.12.2026',len:300,m:12,mal:[6,7],debut:['M_extort','M_vpn_update'],
+  catalog:{L:['L_meet','L_bank','L_partner_inv','L_client','L_hr_dms','L_news','L_ticket','L_soc_digest','L_payroll','L_survey'],M:['M_extort','M_replyto','M_vendor','M_invoice_exe','M_bank','M_homoglyph','M_giftcards','M_vpn_update','M_docusign','M_courier','M_tax_docm','M_oauth','M_partner_hijack','M_freemail_bank']},
+  memo:'Суббота, дежурная смена, трафик злее обычного. Пошёл шантаж: «я записал тебя на камеру, переведи BTC». Домен отправителя может быть абсолютно легитимным — решение принимайте по СОДЕРЖАНИЮ. Доказательств доступа у шантажиста нет, платить нельзя ни копейки.\n\nПлюс «обязательные обновления VPN» с неподписанными .msi. Комбинируйте инструменты, а не полагайтесь на один признак.\n\nИ берегите доверие: сегодня в потоке много нормальных счетов и рассылок. Шлюз, который блокирует всё, сотрудники начнут обходить — и тогда мы ослепнем.',
+  newRules:[10,11],intel:[{t:'MAIL',v:'observer7749@proton.me',note:'шантаж, вымогательство BTC',opt:false},{t:'DOMAIN',v:'tekhnosnab-bill.ru',note:'двойник поставщика, .pdf.exe',opt:true},{t:'DOMAIN',v:'meridian-vpn-update.ru',note:'имплант под видом обновления VPN',opt:false}]},
+ {date:'ВС · 20.12.2026',len:320,m:13,mal:[6,7],debut:[],
+  catalog:{L:ALL_L,M:ALL_M},
+  memo:'Финал недели. Разведка докладывает: группа «Silent Lynx» проводит скоординированную атаку на компании нашего сектора — сегодня в каталоге весь арсенал: BEC, омоглифы, стилеры, шантаж, двойники, OAuth-ловушки.\n\nИ в том же потоке — максимум легитимного шума: белая личная почта, рассылки, госпорталы, счета. Ошибка в любую сторону стоит дорого.\n\nЭто аттестационная смена. Закройте неделю без прорыва периметра — и сектор будет спать спокойно. Удачи, оператор. Шлюз ваш.',
+  newRules:[12],intel:[{t:'DOMAIN',v:'meridian-corp.co',note:'BEC, зона .co вместо .ru',opt:false},{t:'HASH',v:'11d0aa34',note:'реквизиты подставного ИП',opt:true}]},
+];
+const TIPS=[
+ 'Подсказка: наведите курсор на ссылку в письме (на телефоне — коснитесь) — в строке статуса появится <b>реальный адрес</b>.',
+ 'Подсказка: вкладка <b>ДОМЕН</b> показывает возраст домена и SPF/DKIM (проверка стоит энергии). Свежий домен «партнёра» — тревога.',
+ 'Подсказка: отмечайте улики кликом в режиме <b>АНАЛИЗ</b> — полный набор даёт бонус энергии.',
+ 'Подсказка: при блокировке укажите <b>основание</b> — верная категория даёт энергию отдельно.',
+ 'Подсказка: <b>Reply-To</b> прячется в полных заголовках письма (кнопка ≡).',
+ 'Подсказка: сверяйте отправителя с <b>оргструктурой</b> во вкладке ДОСЬЕ.',
+ 'Подсказка: очередь можно листать клавишей <b>N</b> — сложные письма откладывайте, но не забывайте.',
+ 'Подсказка: набор писем каждой смены случаен из каталога — <b>шаблоны не повторяются внутри смены</b>.',
+];
+const DIFFS={
+ trainee:{label:'СТАЖЁР',pips:'▮▯▯',time:1.35,fixedLen:600,fine:0.6,scan:0.7,hints:true,fullIntel:true,cost:0.5,desc:'10 минут на смену · мягкие штрафы · проверки за полцены (но тоже дорожают) · подсказки по каждому письму и разбор угроз.'},
+ analyst:{label:'АНАЛИТИК',pips:'▮▮▯',time:1,fine:1,scan:1,hints:true,fullIntel:true,cost:1,desc:'Штатный режим SOC. Баланс скорости, риска и энергии.'},
+ expert:{label:'ЭКСПЕРТ',pips:'▮▮▮',time:0.85,fine:1.4,scan:1.15,hints:false,fullIntel:false,cost:1.3,desc:'−15% времени · +40% штрафы · проверки дороже на 30% · неполная сводка IOC, без подсказок-вердиктов.'},
+};
+/* доход энергии уменьшен в 5 раз (было 90/120/60/40/25); штрафы прежние */
+const PAY={allow:18,block:24,reason:12,evidence:8,fineBlock:80,fineBreach:150,timePer10:5};
+function shiftLenFor(d){const df=DIFFS[G.diff];return df.fixedLen||Math.round(d.len*df.time);}
+const START_ENERGY=40;
+const SCAN_COST={domain:15,link:20};
+const SCAN_GROWTH=0.3; /* каждая проверка того же типа за смену дороже на 30% от базы */
+function scanKind(key){return key==='domain'?'domain':key.indexOf('link')===0?'link':null;}
+function scanCost(key){const k=scanKind(key);if(!k)return 0;const n=(G.scanUses&&G.scanUses[k])||0;return Math.round(SCAN_COST[k]*(DIFFS[G.diff].cost||1)*(1+SCAN_GROWTH*n));}
+/* домены, которые уже «засветились» как вредоносные в этом прохождении: host -> смена */
+function hostOf(u){return (String(u).split('/')[2]||'').toLowerCase();}
+function knownBad(u){const h=hostOf(u);return h&&G.known&&G.known[h]?G.known[h]:0;}
+function markKnown(u){const h=hostOf(u);if(!h)return;if(!G.known)G.known={};if(!G.known[h]){G.known[h]=G.day;log('warn','Журнал угроз: '+h+' отмечен как вредоносный');}}
+function revealCase(c){if(c&&c.mal)c.links.forEach(l=>{if(l.verdict==='bad')markKnown(l.real);});}
+
+/* ============================== STATE ============================== */
+const G={state:'boot',diff:'analyst',muted:false,speed:1,paused:false,modalOpen:false,lock:false,token:0,
+ day:1,endless:false,runSeed:1,shiftSalt:0,used:{},money:0,integrity:100,trust:100,snapshot:null,
+ queue:[],pending:[],current:null,elapsed:0,shiftLen:180,lastClock:-1,
+ inspect:true,headers:false,toolTab:'dir',incidents:[],incidentRoute:'advance',
+ dayStats:null,totals:{processed:0,correct:0,breaches:0,complaints:0,earned:0,fines:0,days:0},
+ best:0,save:null,activeScans:[],log:[],quar:0,inc:0,sumTimer:null,bootTimer:null,briefTimer:null,intelQ:'',known:{},hintsOff:false,scanUses:{domain:0,link:0}};
+function newStats(){return{processed:0,correct:0,wrong:0,breaches:0,complaints:0,autoOk:0,earned:0,fines:0,bonus:0,spent:0};}
+function loadSave(){try{const s=JSON.parse(localStorage.getItem('sentinel-soc-v1'));if(s&&s.v===1)return s;}catch(e){}return null;}
+function persist(){try{localStorage.setItem('sentinel-soc-v1',JSON.stringify({v:1,settings:{diff:G.diff,muted:G.muted,speed:G.speed,hintsOff:G.hintsOff},best:G.best,run:G.save}));}catch(e){}}
+
+/* ============================== SCREENS ============================== */
+function showScreen(id){
+ stopTypers(); if(G.sumTimer){clearInterval(G.sumTimer);G.sumTimer=null;}
+ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+ $(id).classList.add('active');
+}
+function stopTypers(){if(G.bootTimer){clearInterval(G.bootTimer);G.bootTimer=null;}if(G.briefTimer){clearInterval(G.briefTimer);G.briefTimer=null;}}
+function setPane(p){$('work').dataset.pane=p;document.querySelectorAll('.mtab').forEach(b=>b.classList.toggle('on',b.dataset.pane===p));}
+
+/* ---------- boot ---------- */
+const BOOT_LINES=[
+'SENTINEL BIOS v2.7.0 — '+COMPANY,
+'Проверка памяти ................ 32768 МБ OK',
+'Инициализация почтового шлюза .. OK',
+'Загрузка каталога сценариев .... '+Object.keys(TPL).length+' шаблонов',
+'Загрузка сигнатур угроз ........ 14 382 записей',
+'Монтирование /var/quarantine ... OK',
+'Калибровка песочницы ссылок .... OK',
+'Проверка целостности периметра . 100%',
+'Запуск SENTINEL SOC TERMINAL…',
+'',
+'[ ДОСТУП РАЗРЕШЁН · ОПЕРАТОР СИБ · КАРТА №0417 ]'];
+function startBoot(){
+ G.state='boot'; showScreen('scr-boot');
+ const full=BOOT_LINES.join('\n'); let i=0; const pre=$('bootpre');
+ pre.innerHTML='<span class="caret"></span>';
+ G.bootTimer=setInterval(()=>{
+   i=Math.min(full.length,i+3);
+   pre.innerHTML=esc(full.slice(0,i))+'<span class="caret"></span>';
+   $('bootbarfill').style.width=(i/full.length*100)+'%';
+   if(i%9===0)Audio2.key();
+   if(i>=full.length){clearInterval(G.bootTimer);G.bootTimer=null;setTimeout(()=>{if(G.state==='boot')showTitle();},450);}
+ },16);
+}
+function skipBoot(){if(G.state!=='boot')return;stopTypers();showTitle();}
+
+/* ---------- title ---------- */
+function showTitle(){G.state='title';showScreen('scr-title');renderTitle();}
+function renderTitle(){
+ $('diffrow').innerHTML=Object.entries(DIFFS).map(([k,d])=>
+  '<button class="diffcard'+(G.diff===k?' sel':'')+'" data-action="diff-select" data-diff="'+k+'"><h3>'+d.label+'</h3><div class="pips">'+d.pips+'</div><p>'+d.desc+'</p></button>').join('');
+ $('newbieTip').innerHTML=G.diff==='trainee'
+   ?'💡 <b>Выбран «Стажёр»</b>: хорошее начало. 10 минут на смену, проверки за полцены, подсказки в каждом письме и пояснения к основаниям блокировки.'
+   :'💡 <b>Впервые играете?</b> Начните со «Стажёра»: больше времени, проверки дешевле, а подсказки в письмах и при блокировке объясняют все механики.<button data-action="diff-select" data-diff="trainee">Выбрать «Стажёра»</button>';
+ const c=$('titleContinue');
+ if(G.save&&G.save.day>1){c.classList.remove('hidden');c.innerHTML='▸ Продолжить: смена '+G.save.day+(G.save.endless?' ∞':'');}
+ else c.classList.add('hidden');
+ $('bestLine').innerHTML=G.best>0?'<span class="best">★ РЕКОРД ЭНЕРГИИ: '+fmtMoney(G.best)+'</span>':'Смена 1 из 7 · неделя 14–20 декабря 2026 · каталог '+Object.keys(TPL).length+' сценариев';
+ $('titleAudio').innerHTML=G.muted?'🔇 Звук выкл':'🔊 Звук вкл';
+}
+
+/* ---------- briefing ---------- */
+function dayInfo(n){
+ if(n<=7)return DAYS[n-1];
+ const extra=Math.min(6,n-7);
+ return{date:'РЕЖИМ ∞ · ДЕНЬ '+n,len:320,m:12+extra,mal:[6,Math.min(9,6+Math.floor(extra/2))],debut:[],
+  catalog:{L:ALL_L,M:ALL_M},newRules:[],intel:[],
+  memo:'Бесконечная вахта, день '+n+'.\n\nПериметр держится на вас. Трафик смешанный, атакующие не спят, коллеги не прощают блокировок legit-почты.\n\nКаждая смена — новая выборка из полного каталога. Каждая закрытая смена — +1 к легенде SOC. Удачи, оператор.'};
+}
+function startBriefing(n){
+ G.day=n; G.state='brief'; showScreen('scr-brief');
+ const d=dayInfo(n), diff=DIFFS[G.diff];
+ $('briefHead').textContent='СВОДКА SOC // СМЕНА '+n+(G.endless||n>7?' ∞':' / 7');
+ $('briefDate').textContent=d.date+' · режим: '+diff.label;
+ const memo=$('briefMemo'); let i=0; memo.innerHTML='<span class="caret"></span>';
+ G.briefTimer=setInterval(()=>{i=Math.min(d.memo.length,i+4);memo.innerHTML=esc(d.memo.slice(0,i))+(i<d.memo.length?'<span class="caret"></span>':'');if(i%12===0)Audio2.key();if(i>=d.memo.length){clearInterval(G.briefTimer);G.briefTimer=null;}},14);
+ $('briefRules').innerHTML=RULES.filter(r=>r.d<=n).map(r=>'<div class="ruleitem'+(r.d===n?' new':'')+'"><b>§'+r.n+(r.d===n?' ·NEW':'')+'</b><span><b style="color:var(--text)">'+r.t+'.</b> '+r.x+'</span></div>').join('')||'<div class="ruleitem"><b>∞</b><span>Все директивы недели в силе.</span></div>';
+ const intel=cumIntel(n);
+ $('briefIntel').innerHTML=intel.slice(-6).map(i=>'<span class="chip ioc">'+i.t+': '+esc(i.v)+'</span>').join('')||'<span class="mono-faint" style="font-size:11px">Сводка пуста — доверяйте инструментам.</span>';
+ const len=shiftLenFor(d);
+ const p=d.catalog.L.length+d.catalog.M.length;
+ $('briefPlan').innerHTML='<span>Каталог дня: <b>'+p+'</b> сценариев</span><span>В смену: <b>'+d.m+'</b> писем</span><span>Угроз: <b>'+d.mal[0]+'–'+d.mal[1]+'</b></span><span>Смена: <b>'+fmtTime(len)+'</b></span><span>Скорость: <b>×'+G.speed+'</b></span>';
+}
+function skipBrief(){if(G.briefTimer){clearInterval(G.briefTimer);G.briefTimer=null;}$('briefMemo').textContent=dayInfo(G.day).memo;}
+function cumIntel(n){const out=[];for(let i=0;i<Math.min(n,7);i++)DAYS[i].intel.forEach(x=>{if(DIFFS[G.diff].fullIntel||!x.opt)out.push(Object.assign({day:i+1},x));});return out;}
+
+/* ---------- выборка m из каталога p ---------- */
+function pickWeighted(r,keys,count,boost){
+ const pool=keys.slice(), out=[];
+ while(out.length<count&&pool.length){
+   const w=pool.map(k=>{let x=1/(1+(G.used[k]||0)*0.9);if(boost&&boost.includes(k))x*=3;return x;});
+   const total=w.reduce((a,b)=>a+b,0); let t=r.f()*total, idx=0;
+   for(let i=0;i<pool.length;i++){t-=w[i];if(t<=0){idx=i;break;}}
+   out.push(pool.splice(idx,1)[0]);
+ }
+ return out;
+}
+function sampleDay(d,r){
+ const m=d.m;
+ let mc=r.int(d.mal[0],d.mal[1]);
+ mc=clamp(mc,Math.min(d.mal[0],d.catalog.M.length),Math.min(d.mal[1],d.catalog.M.length,m-2));
+ const malKeys=[];
+ if(d.debut.length){const dk=r.pick(d.debut);if(d.catalog.M.includes(dk))malKeys.push(dk);}
+ pickWeighted(r,d.catalog.M.filter(k=>!malKeys.includes(k)),mc-malKeys.length,d.debut).forEach(k=>malKeys.push(k));
+ const legitKeys=pickWeighted(r,d.catalog.L,m-malKeys.length,[]);
+ const keys=malKeys.concat(legitKeys);
+ for(let i=keys.length-1;i>0;i--){const j=r.int(0,i);[keys[i],keys[j]]=[keys[j],keys[i]];}
+ const li=keys.findIndex(k=>k.startsWith('L_'));
+ if(li>0){[keys[0],keys[li]]=[keys[li],keys[0]];}
+ keys.forEach(k=>G.used[k]=(G.used[k]||0)+1);
+ return keys;
+}
+function buildDay(n){
+ const d=dayInfo(n);
+ const seed=(G.runSeed+n*7919+G.shiftSalt*104729)|0;
+ const r=mkRng(seed);
+ const keys=sampleDay(d,r);
+ const cases=keys.map((key,i)=>{
+   const tpl=TPL[key]; const pool=tpl.depts?EMP.filter(e=>tpl.depts.includes(e.dept)):EMP; const e=r.pick(pool);
+   const b=tpl.build(r,e);
+   return Object.assign({id:n*100+i,key,empId:e.id,mal:false,urgent:false,replyTo:null,spf:null,indicators:[],reasons:[],primary:null,harm:0,
+     flags:new Set(),scans:{},seen:false,time:'',arriveAt:0},b);
+ });
+ let mins=9*60+r.int(0,6);
+ cases.forEach(c=>{mins+=r.int(4,16);c.time=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');});
+ const len=shiftLenFor(d); const spread=Math.min(len,Math.round(d.len*DIFFS[G.diff].time))*0.52;
+ cases.forEach((c,i)=>{c.arriveAt=i===0?0.4:i===1?2.2:clamp(2.2+(i-1)*(spread-2.2)/Math.max(1,cases.length-2)+r.int(-3,3),1.5,spread);});
+ cases.sort((a,b)=>a.arriveAt-b.arriveAt);
+ return{cases,len};
+}
+function startShift(){
+ stopTypers();
+ G.shiftSalt++;
+ const built=buildDay(G.day);
+ G.state='shift'; G.shiftLen=built.len; G.elapsed=0; G.lastClock=-1;
+ G.pending=built.cases; G.queue=[]; G.current=null; G.lock=false; G.token++;
+ G.activeScans=[]; G.scanUses={domain:0,link:0}; G.incidents=[]; G.dayStats=newStats(); G.quar=0; G.inc=0; G.log=[];
+ G.snapshot={money:G.money,integrity:G.integrity,trust:G.trust,known:Object.assign({},G.known)};
+ G.paused=false; G.modalOpen=false; hideOverlay();
+ showScreen('scr-game'); setPane(isMobile()?'queue':'mail');
+ $('reasons').classList.remove('open');
+ log('info','Смена '+G.day+' открыта. Выборка: '+built.cases.length+' писем из каталога '+Object.keys(TPL).length+'. Шлюз активен.');
+ renderHUD(); renderQueue(); renderMail(); renderTools(); renderLog(); renderStatus();
+ Audio2.ping();
+}
+
+/* ============================== HUD / LOG / TOAST ============================== */
+function renderHUD(){
+ $('hudDay').textContent='СМЕНА '+G.day+(G.endless||G.day>7?' ∞':'');
+ $('hudDate').textContent=dayInfo(G.day).date;
+ const m=$('hudMoney'); m.textContent=fmtMoney(G.money); m.classList.toggle('neg',G.money<0);
+ setMeter('meterInt',G.integrity); setMeter('meterTrust',G.trust);
+ $('btnAudio').innerHTML=G.muted?'🔇':'🔊'; $('btnAudio').className='ibtn '+(G.muted?'off':'on');
+ $('btnSpeed').innerHTML='<span class="spd">×'+G.speed+'</span>';
+ $('btnPause').innerHTML=G.paused?'▶':'⏸';
+ $('mtQueueN').textContent=G.queue.length;
+ $('qcount').textContent=G.queue.length+' / в пути '+(G.pending.length);
+}
+function setMeter(id,v){const el=$(id);el.querySelector('i').style.width=v+'%';el.querySelector('b').textContent=Math.round(v)+'%';
+ el.classList.toggle('warn',v<=60&&v>30);el.classList.toggle('bad',v<=30);}
+function hitMeter(id){const el=$(id);el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit');}
+function popMoney(){const m=$('hudMoney');m.classList.remove('pop');void m.offsetWidth;m.classList.add('pop');}
+function log(type,text){G.log.unshift({type,text,t:new Date()});G.log=G.log.slice(0,40);renderLog();}
+function renderLog(){$('loglines').innerHTML=G.log.slice(0,3).map(l=>'<div class="logline '+l.type+'">▸ '+esc(l.text)+'</div>').join('');}
+function renderStatus(){$('stQuar').textContent=G.quar;$('stInc').textContent=G.inc;}
+function toast(type,title,sub){
+ const box=$('toasts'); while(box.children.length>=4)box.firstChild.remove();
+ const t=document.createElement('div');t.className='toast '+type;t.innerHTML='<b>'+esc(title)+'</b>'+(sub?'<span>'+esc(sub)+'</span>':'');
+ box.appendChild(t);setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),320);},4200);
+}
+function flashBreach(){const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
+ const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');}
+
+/* ============================== QUEUE / MAIL ============================== */
+function empOf(c){return EMP.find(e=>e.id===c.empId);}
+function renderQueue(){
+ const list=$('qlist');
+ if(!G.queue.length){list.innerHTML='<div class="qempty">'+(G.pending.length?'Шлюз принимает письма…<br>в пути: <b style="color:var(--amber)">'+G.pending.length+'</b>':'Очередь пуста.')+'</div>';}
+ else list.innerHTML=G.queue.map(c=>{
+   const e=empOf(c);
+   return '<button class="qitem'+(G.current&&G.current.id===c.id?' sel':'')+(c.urgent?' urgent':'')+(!c.seen?' new':'')+'" data-action="select-case" data-id="'+c.id+'">'
+   +'<span class="q-top"><b>'+esc(c.from.name)+'</b><time>'+c.time+'</time></span>'
+   +'<span class="q-subj">'+esc(c.subject)+'</span>'
+   +'<span class="q-meta">→ '+esc(e.short)+(c.urgent?' <i class="qflag" title="Высокая важность">⚡</i>':'')+(c.atts.length?' <i class="qflag att" title="Вложение">▤</i>':'')+(c.links.length?' <i class="qflag lnk" title="Ссылка">↗</i>':'')+'</span></button>';
+ }).join('');
+ G.queue.forEach(c=>c.seen=true);
+ renderHUD();
+}
+const SB_DEFAULT='Наведите на ссылку (на телефоне — коснитесь) — увидите реальный адрес · отмечайте улики кликом ◈';
+function showUrl(l){const k=G.current?knownBad(l.dataset.url):0;
+ $('statusbar').innerHTML='→ <span class="'+(k?'urlbad':'url')+'">'+esc(l.dataset.url)+'</span>'+(k?' · ⚠ РАНЕЕ ВЫЯВЛЕН КАК ВРЕДОНОСНЫЙ (смена '+k+')':'');}
+function traineeHintsHTML(c){
+ if(G.diff!=='trainee')return '';
+ if(G.hintsOff)return '<div class="thint off"><div class="th"><b>💡 ПОДСКАЗКИ СТАЖЁРУ СКРЫТЫ</b><button data-action="toggle-hints">показать</button></div></div>';
+ const e=empOf(c), dom=c.from.addr.split('@')[1]||'', addr=c.from.addr.toLowerCase(), items=[], body=c.body.join(' ');
+ const known=e.contacts.some(x=>{x=x.toLowerCase();return x===addr||x.split(' ')[0]===dom||x.endsWith('@'+dom)&&x===addr;});
+ if(dom===CORP)items.push('Адрес отправителя внутренний. Подделку внутреннего адреса выдаёт SPF: смотрите полные заголовки (≡) или вкладку ДОМЕН.');
+ else if(known)items.push('Отправитель есть в списке корреспондентов получателя (ДОСЬЕ). Это хороший знак, но содержание всё равно стоит прочитать.');
+ else items.push('Домена «'+esc(dom)+'» нет среди корреспондентов '+esc(e.short)+' (вкладка ДОСЬЕ). Это не приговор: сверьте его посимвольно с известными доменами или проверьте во вкладке ДОМЕН.');
+ if(c.replyTo)items.push('У письма есть Reply-To: ответы уйдут на другой адрес, чем указан в «От». Сравните их.');
+ if(c.links.length)items.push('Ссылок в письме: '+c.links.length+'. Наведите на ссылку (на телефоне коснитесь), чтобы увидеть реальный адрес, или откройте её в песочнице за '+scanCost('link0')+' ЭН (каждая проверка дороже предыдущей).');
+ if(c.atts.length)items.push('Есть вложение. Анализ вложений бесплатный: опасны исполняемые файлы (.exe, .scr, .js), архивы с паролем и документы с макросами.');
+ if(body.indexOf('data-ev="urgency"')>=0)items.push('В тексте есть давление сроком. Срочность — любимый приём социальной инженерии: она мешает проверить письмо.');
+ if(body.indexOf('data-ev="secret"')>=0)items.push('Просьба «никому не говорить» — повод насторожиться: так атакующий отрезает жертву от проверки.');
+ if(body.indexOf('data-ev="request"')>=0)items.push('Письмо просит что-то сделать (оплатить, ввести данные, переслать коды). Сверьте, допускают ли это ДИРЕКТИВЫ.');
+ if(G.money<scanCost('domain'))items.push('Энергии мало для платных проверок. Опирайтесь на бесплатные: досье, заголовки, вложения, правила. Энергию дают верные решения.');
+ items.push('Решайте по совокупности признаков. Блокируя, отметьте улики в режиме АНАЛИЗ и выберите основание: это даёт энергию.');
+ return '<div class="thint"><div class="th"><b>💡 ПОДСКАЗКА СТАЖЁРУ</b><button data-action="toggle-hints">скрыть</button></div><ul>'+items.map(x=>'<li>'+x+'</li>').join('')+'</ul></div>';
+}
+function renderMail(){
+ const c=G.current, scroll=$('mailScroll'), empty=$('mailEmpty'), acts=$('actions');
+ $('statusbar').innerHTML=SB_DEFAULT;
+ if(!c){scroll.classList.add('hidden');acts.classList.add('hidden');empty.classList.remove('hidden');
+   $('caseId').textContent='—';$('evcount').textContent='';
+   $('emptyTip').innerHTML=(G.pending.length?'В пути: <b>'+G.pending.length+'</b> писем. ':'Все письма обработаны. ')+TIPS[Math.floor(G.elapsed/6)%TIPS.length];
+   return;}
+ empty.classList.add('hidden');scroll.classList.remove('hidden');acts.classList.remove('hidden');acts.classList.toggle('trainee',G.diff==='trainee');
+ const e=empOf(c);
+ $('caseId').textContent='CASE #'+String(c.id).padStart(4,'0')+' · '+c.time;
+ $('btnInspect').classList.toggle('on',G.inspect);
+ $('btnHeaders').classList.toggle('on',G.headers);
+ const spfBadge=c.spf==='fail'?' <span class="chip bad">SPF FAIL</span>':'';
+ let h='<div class="hrow"><span class="hk">От</span><span class="hv">'+esc(c.from.name)+' &lt;'+E('from',esc(c.from.addr))+'&gt;'+spfBadge+'</span></div>';
+ if(c.replyTo)h+='<div class="hrow"><span class="hk">Reply-To</span><span class="hv">'+E('replyto',esc(c.replyTo))+'</span></div>';
+ h+='<div class="hrow"><span class="hk">Кому</span><span class="hv">'+esc(e.name)+' &lt;'+e.mail+'@'+CORP+'&gt;</span></div>';
+ h+='<div class="hrow"><span class="hk">Дата</span><span class="hv">'+dayInfo(G.day).date.replace(' · ',' ')+' · '+c.time+'</span></div>';
+ if(G.headers){
+   h+='<div class="hrow extra"><span class="hk">Return-Path</span><span class="hv">'+esc(c.replyTo||c.from.addr)+'</span></div>';
+   h+='<div class="hrow extra"><span class="hk">Received</span><span class="hv">from '+esc(c.from.addr.split('@')[1])+' by gw.meridian-corp.ru (SENTINEL 2.7)</span></div>';
+   h+='<div class="hrow extra"><span class="hk">SPF/DKIM</span><span class="hv">'+(c.spf==='fail'?'fail / fail — отправитель подделан':(c.domain.official&&c.domain.spf==='pass'?'pass / pass':'проверьте вкладку ДОМЕН'))+'</span></div>';
+   h+='<div class="hrow extra"><span class="hk">Message-ID</span><span class="hv">&lt;'+c.id+'.'+Math.abs(c.id*2654435761%99999)+'@'+esc(c.from.addr.split('@')[1])+'&gt;</span></div>';
+ }
+ h+='<div class="hdiv"></div><div class="subjline">'+esc(c.subject)+(c.urgent?'<span class="urgentbadge">⚡ ВАЖНО</span>':'')+'</div><div class="hdiv"></div>';
+ h+=traineeHintsHTML(c);
+ if(c.atts.length)h+='<div class="attrow">'+c.atts.map((a,i)=>EA('att'+(i+1),i,a.name,a.size)).join('')+'</div>';
+ h+='<div class="mailbody">'+c.body.map(p=>'<p>'+p+'</p>').join('')+'</div>';
+ scroll.innerHTML=h;
+ scroll.classList.toggle('inspect',G.inspect);
+ scroll.scrollTop=0;
+ syncFlags();
+}
+function syncFlags(){
+ const c=G.current; if(!c)return;
+ $('mailScroll').querySelectorAll('[data-ev]').forEach(b=>b.classList.toggle('flag',c.flags.has(b.dataset.ev)));
+ $('evcount').textContent=c.flags.size?('◈ УЛИК: '+c.flags.size):'';
+}
+function selectCase(id){
+ if(G.lock)return;
+ const c=G.queue.find(x=>x.id===id); if(!c)return;
+ G.current=c; $('reasons').classList.remove('open');
+ renderQueue(); renderMail(); renderTools(); Audio2.click();
+ if(isMobile())setPane('mail');
+}
+
+/* ============================== TOOLS ============================== */
+function setToolTab(t){G.toolTab=t;document.querySelectorAll('.tooltab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));renderTools();}
+function scanState(c,key){return c.scans[key];}
+function scanBarHTML(key,label){
+ const s=G.current.scans[key]; const p=s?Math.round(s.t/s.dur*100):0;
+ return '<div class="scanrun"><em>'+label+'…</em><div class="scanbar"><i id="bar-'+key+'" style="width:'+p+'%"></i></div><span id="pct-'+key+'">'+p+'%</span></div>';
+}
+function runScan(key){
+ const c=G.current; if(!c||c.scans[key])return;
+ const cost=scanCost(key);
+ if(cost>0){
+   if(G.money<cost){toast('bad','⚡ Недостаточно энергии','Проверка стоит '+cost+' ЭН, в запасе '+fmtMoney(G.money)+'. Энергию дают верные решения.');Audio2.fine();return;}
+   G.money-=cost; if(G.dayStats)G.dayStats.spent+=cost; G.scanUses[scanKind(key)]++; popMoney(); renderHUD();
+   log('info','Проверка '+(key==='domain'?'домена':'ссылки')+' · −'+cost+' ЭН · следующая: '+scanCost(key)+' ЭН');
+ }
+ const dur=(key==='domain'?1.6:2.1)*DIFFS[G.diff].scan;
+ c.scans[key]={state:'run',t:0,dur};
+ G.activeScans.push({c,key});
+ Audio2.click(); renderTools();
+}
+function intelHit(v){return cumIntel(G.day).find(i=>i.v===v);}
+function scanBtnHTML(key,label){const cost=scanCost(key);return '<button class="scanbtn'+(G.money<cost?' poor':'')+'" data-action="run-scan" data-scan="'+key+'">'+label+'<span class="cost">−'+cost+' ЭН</span></button>';}
+function renderTools(){
+ const body=$('tool-body'), c=G.current, t=G.toolTab, diff=DIFFS[G.diff];
+ if(t==='dir'){
+   let h='<div class="tool-sec"><h5>Получатель</h5>';
+   if(c){const e=empOf(c);
+     h+='<div class="dircard"><div class="avatar" style="background:linear-gradient(135deg,hsl('+e.hue+',80%,60%),hsl('+(e.hue+40)+',80%,45%))">'+esc(e.name.split(' ').map(w=>w[0]).join(''))+'</div><div><div class="dn">'+esc(e.name)+'</div><div class="dr">'+esc(e.dept)+' · '+esc(e.role)+'</div><div class="dm">'+e.mail+'@'+CORP+'</div></div></div>';
+     h+='<div style="margin:4px 0 8px">'+e.contacts.map(x=>'<span class="contactchip'+(x.includes('@gmail')?' wl':'')+'">'+esc(x)+'</span>').join('')+'</div>';
+     h+=e.notes.map(n=>'<div class="toolnote">'+esc(n)+'</div>').join('');
+     const internal=c.from.addr.endsWith('@'+CORP);
+     h+='<div class="toolnote '+(internal?(c.spf==='fail'?'bad':'ok'):'warn')+'">'+(internal?(c.spf==='fail'?'⚠ From внутренний, но SPF провален — отправитель ПОДДЕЛАН.':'✓ Внутренний отправитель, домен компании.'):'⚠ Внешний отправитель: '+esc(c.from.addr.split('@')[1]))+'</div>';
+   } else h+='<div class="toolplaceholder">Выберите письмо из очереди — здесь появится досье получателя.</div>';
+   h+='</div><div class="tool-sec"><h5>Оргструктура · ключевые лица</h5>'+ORG.map(o=>'<div class="orgrow"><span class="on">'+esc(o.n)+'<br><span class="mono-faint" style="font-size:9px">'+esc(o.r)+'</span></span><span class="om">'+esc(o.m)+'</span></div>').join('')+'<div class="toolnote">Платежи и «срочные поручения» сверяйте с этими адресами. Личная почта руководства — признак BEC.</div></div>';
+   body.innerHTML=h; return;
+ }
+ if(t==='rules'){
+   body.innerHTML='<div class="tool-sec"><h5>Директивы СИБ · '+COMPANY+'</h5>'+RULES.filter(r=>r.d<=G.day).map(r=>'<div class="rulefull'+(r.d===G.day?' fresh':'')+'"><b>§'+r.n+' · '+esc(r.t)+(r.d===G.day?' · NEW':'')+'</b><p>'+esc(r.x)+'</p></div>').join('')+'</div>';
+   return;
+ }
+ if(t==='intel'){
+   const list=cumIntel(G.day);
+   body.innerHTML='<div class="tool-sec"><h5>Сводка угроз · IOC</h5><input class="intelsearch" id="intel-q" placeholder="поиск: домен, хэш, адрес…" value="'+esc(G.intelQ||'')+'"><div id="intel-list">'+intelListHTML(list,G.intelQ||'')+'</div><div class="toolnote">Совпадение домена/хэша со сводкой — безусловная блокировка. Свежих атак в сводке может не быть: используйте ДОМЕН, ССЫЛКИ, ВЛОЖЕНИЯ.</div></div>';
+   return;
+ }
+ if(!c){body.innerHTML='<div class="toolplaceholder">НЕТ АКТИВНОГО ПИСЬМА<br><br>Выберите письмо из очереди слева,<br>затем запускайте проверки здесь.</div>';return;}
+ if(t==='domain'){
+   const d=c.domain, addr=c.from.addr, domName=addr.split('@')[1];
+   let h='<div class="tool-sec"><h5>WHOIS + аутентификация</h5><div class="kv"><span class="k">Домен</span><span class="v">'+esc(domName)+'</span></div>';
+   const s=scanState(c,'domain');
+   if(!s)h+=scanBtnHTML('domain','◈ Запросить WHOIS / SPF / DKIM');
+   else if(s.state==='run')h+=scanBarHTML('domain','Запрос к реестру доменов');
+   else{
+     const hit=intelHit(domName)||(d.idn&&intelHit(d.idn));
+     h+='<div class="kv"><span class="k">Зарегистрирован</span><span class="v '+(d.fresh?'bad':'ok')+'">'+esc(d.age)+'</span></div>';
+     h+='<div class="kv"><span class="k">Регистратор</span><span class="v">'+esc(d.reg)+'</span></div>';
+     h+='<div class="kv"><span class="k">Страна</span><span class="v">'+esc(d.country)+'</span></div>';
+     const spf=c.spf==='fail'?'fail':d.spf;
+     h+='<div class="chiprow"><span class="chip '+(spf==='pass'?'ok':'bad')+'">SPF '+spf.toUpperCase()+'</span><span class="chip '+(d.dkim==='pass'?'ok':'bad')+'">DKIM '+d.dkim.toUpperCase()+'</span><span class="chip '+(d.dmarc==='pass'?'ok':'bad')+'">DMARC '+d.dmarc.toUpperCase()+'</span></div>';
+     if(d.idn){h+='<div class="kv"><span class="k">Punycode</span><span class="v bad">'+esc(d.idn)+'</span></div><div class="toolnote bad">⚠ IDN-омоглиф: '+esc(d.idnNote)+'.</div>';}
+     if(d.lookalike)h+='<div class="toolnote bad">⚠ Визуально похож на <b>'+esc(d.lookalike)+'</b>, но это другой домен. Сверьте посимвольно.</div>';
+     if(d.brand&&diff.hints)h+='<div class="toolnote warn">⚠ Использует бренд «'+esc(d.brand)+'», не являясь его официальным доменом.</div>';
+     if(d.fresh)h+='<div class="toolnote warn">⚠ Домен моложе 30 дней — типичный признак одноразовой инфраструктуры.</div>';
+     if(c.spf==='fail')h+='<div class="toolnote bad">⚠ SPF FAIL: сервер отправителя не имеет права писать от имени этого домена. From подделан.</div>';
+     if(d.spoofed)h+='<div class="toolnote bad">⚠ Reply-To ведёт на '+esc(d.restore)+' — ответы уйдут атакующему.</div>';
+     if(hit)h+='<div class="chiprow"><span class="chip ioc">⚑ IOC из сводки · день '+hit.day+'</span></div>';
+     if(d.official&&!d.fresh&&!d.lookalike&&!d.idn&&c.spf!=='fail')h+='<div class="toolnote ok">✓ Домен давний, аутентификация проходит. Сам по себе не гарантирует безобидность письма — смотрите содержание.</div>';
+     if(G.diff==='trainee'&&(d.lookalike||d.idn||c.spf==='fail'))h+='<div class="toolnote bad">Подсказка стажёру: вероятна ПОДМЕНА отправителя.</div>';
+   }
+   body.innerHTML=h+'</div>'; return;
+ }
+ if(t==='links'){
+   if(!c.links.length){body.innerHTML='<div class="toolplaceholder">В письме нет ссылок.<br><br>Проверьте домен отправителя и вложения.</div>';return;}
+   body.innerHTML='<div class="tool-sec"><h5>Песочница ссылок</h5>'+c.links.map((l,i)=>{
+     const key='link'+i, s=scanState(c,key);
+     let h='<div class="linkrow"><div class="lt">↗ '+esc(l.text)+'</div><div class="lu">'+esc(l.real)+'</div>';
+     const kb=knownBad(l.real);
+     if(kb)h+='<div class="knownbad">⚠ Домен ранее выявлен как вредоносный (смена '+kb+')</div>';
+     if(!s)h+=scanBtnHTML(key,'◈ Открыть в песочнице');
+     else if(s.state==='run')h+=scanBarHTML(key,'Детонация ссылки');
+     else{
+       h+=l.chain.map(x=>'<div class="chainrow">'+esc(x)+'</div>').join('');
+       h+='<div class="toolnote '+(l.verdict==='bad'?'bad':'ok')+'">'+esc(l.page)+'</div>';
+       h+='<div class="chiprow"><span class="chip '+(l.verdict==='bad'?'bad':'ok')+'">'+(l.verdict==='bad'?'⚠ ФОРМА ВВОДА / ЧУЖОЙ ДОМЕН':'✓ ДОМЕН ОФИЦИАЛЬНЫЙ · УГРОЗ НЕ ОБНАРУЖЕНО')+'</span></div>';
+     }
+     return h+'</div>';
+   }).join('')+'</div>'; return;
+ }
+ if(t==='atts'){
+   if(!c.atts.length){body.innerHTML='<div class="toolplaceholder">Вложений нет.<br><br>Основная нагрузка может быть в ссылках.</div>';return;}
+   body.innerHTML='<div class="tool-sec"><h5>Анализ вложений</h5>'+c.atts.map((a,i)=>{
+     const key='att'+i, s=scanState(c,key);
+     let h='<div class="linkrow"><div class="lt">▤ '+esc(a.name)+'</div><div class="lu">'+a.size+'</div>';
+     if(!s)h+='<button class="scanbtn" data-action="run-scan" data-scan="'+key+'">◈ Статический + поведенческий анализ</button>';
+     else if(s.state==='run')h+=scanBarHTML(key,'Прогон файла в песочнице');
+     else{
+       const hit=intelHit(a.hash);
+       h+='<div class="kv"><span class="k">Реальный тип</span><span class="v '+(a.verdict==='bad'?'bad':a.verdict==='warn'?'warn':'ok')+'">'+esc(a.real)+'</span></div>';
+       h+='<div class="kv"><span class="k">Макросы</span><span class="v '+(a.macros?'bad':'ok')+'">'+(a.macros?'ЕСТЬ · автозапуск':'нет')+'</span></div>';
+       h+='<div class="kv"><span class="k">Хэш (SHA-256…)</span><span class="v '+(hit?'ioc':'')+'">'+a.hash+'</span></div>';
+       h+='<div class="toolnote '+(a.verdict==='bad'?'bad':a.verdict==='warn'?'warn':'ok')+'">'+esc(a.note)+'</div>';
+       if(hit)h+='<div class="chiprow"><span class="chip ioc">⚑ СОВПАдение с IOC · день '+hit.day+'</span></div>';
+     }
+     return h+'</div>';
+   }).join('')+'</div>'; return;
+ }
+}
+function intelListHTML(list,q){
+ q=q.toLowerCase();
+ const f=list.filter(i=>!q||i.v.toLowerCase().includes(q)||i.note.toLowerCase().includes(q));
+ if(!f.length)return '<div class="toolplaceholder">Ничего не найдено.</div>';
+ return f.slice().reverse().map(i=>'<div class="intelrow"><span class="id">Д'+i.day+'</span><span class="iv">'+esc(i.v)+'</span><div class="in">'+i.t+' · '+esc(i.note)+'</div></div>').join('');
+}
+
+/* ============================== DECISIONS ============================== */
+function stamp(text,cls){
+ const s=$('stamp'); s.textContent=text; s.className=''; void s.offsetWidth; s.classList.add('show',cls);
+ setTimeout(()=>{s.classList.remove('show');},900);
+}
+function subset(flags,need){return need.every(n=>flags.has(n));}
+function decide(allow,reason){
+ const c=G.current;
+ if(!c||G.lock||G.state!=='shift')return;
+ G.lock=true; const token=++G.token; const diff=DIFFS[G.diff];
+ const e=empOf(c); const st=G.dayStats;
+ st.processed++;
+ const correct=allow?!c.mal:c.mal;
+ $('reasons').classList.remove('open');
+ if(correct){
+   let pay=allow?PAY.allow:PAY.block; const bits=['+'+(allow?PAY.allow:PAY.block)+' ЭН '+(allow?'доставка':'блокировка')];
+   if(!allow){
+     if(c.reasons.includes(reason)){pay+=PAY.reason;bits.push('+'+PAY.reason+' ЭН основание');}
+     else bits.push('основание не то (верно: '+REASON_LABEL[c.primary]+')');
+     if(c.indicators.length&&subset(c.flags,c.indicators)){pay+=PAY.evidence;bits.push('+'+PAY.evidence+' ЭН улики');}
+     G.quar++;
+   }
+   G.money+=pay; st.earned+=pay; st.correct++;
+   G.integrity=clamp(G.integrity+1,0,100); G.trust=clamp(G.trust+1,0,100);
+   stamp(allow?'ДОСТАВЛЕНО':'ЗАБЛОКИРОВАНО',allow?'ok':'bad');
+   if(allow)Audio2.stampOk();else Audio2.stampBad();
+   setTimeout(()=>Audio2.cash(),180);
+   toast('ok',allow?'✓ Верно: легитимное письмо':'✓ Верно: угроза остановлена',bits.join(' · '));
+   log('ok','CASE #'+c.id+' '+(allow?'доставлен':'в карантин')+' · '+(c.mal?c.expl:'легитимное письмо ('+e.short+')'));
+ }else if(allow&&c.mal){
+   const fine=Math.round(PAY.fineBreach*diff.fine);
+   G.money-=fine; st.fines+=fine; st.breaches++; G.inc++;
+   G.integrity=clamp(G.integrity-c.harm,0,100); hitMeter('meterInt');
+   stamp('ДОСТАВЛЕНО','ok'); Audio2.stampOk();
+   setTimeout(()=>{Audio2.alert();flashBreach();},260);
+   G.incidents.push({title:'ИНЦИДЕНТ ИБ-26'+String(G.day)+String(st.breaches),text:c.damage+' '+c.expl,harm:c.harm,fine});
+   log('bad','ПРОПУСК УГРОЗЫ · CASE #'+c.id+' · '+(c.expl||''));
+ }else{
+   const fine=Math.round(PAY.fineBlock*diff.fine);
+   G.money-=fine; st.fines+=fine; st.complaints++; st.wrong++;
+   G.trust=clamp(G.trust-12,0,100); hitMeter('meterTrust');
+   stamp('ЗАБЛОКИРОВАНО','bad'); Audio2.stampBad(); setTimeout(()=>Audio2.fine(),200);
+   toast('bad','✕ Ошибка: письмо легитимное','−'+fine+' ЭН · доверие −12 · '+(c.complaint||''));
+   log('warn','ЖАЛОБА · '+e.short+': '+(c.complaint||''));
+ }
+ revealCase(c);
+ if(G.diff==='trainee'&&c.mal&&c.expl&&!(allow&&c.mal))setTimeout(()=>toast('info','💡 Разбор',c.expl.replace(/<[^>]+>/g,'')),400);
+ popMoney(); renderHUD(); renderStatus();
+ G.queue=G.queue.filter(x=>x.id!==c.id); renderQueue();
+ setTimeout(()=>{
+   if(token!==G.token)return;
+   G.lock=false; G.current=null;
+   if(G.incidents.length){G.incidentRoute='advance';showIncident();return;}
+   if(G.integrity<=0){gameOver('perimeter');return;}
+   if(G.trust<=0){gameOver('trust');return;}
+   advance();
+ },760);
+}
+function advance(){
+ if(G.state!=='shift')return;
+ if(G.queue.length){selectCase(G.queue[0].id);}
+ else if(G.pending.length){renderMail();renderTools();}
+ else endShift(false);
+}
+function applyBreachSilent(c){
+ const diff=DIFFS[G.diff], fine=Math.round(PAY.fineBreach*diff.fine), st=G.dayStats;
+ st.processed++; st.breaches++; G.inc++;
+ G.money-=fine; st.fines+=fine; revealCase(c);
+ G.integrity=clamp(G.integrity-c.harm,0,100);
+ G.incidents.push({title:'ИНЦИДЕНТ ИБ-26'+String(G.day)+String(st.breaches),text:'Авто-доставка в конце смены. '+c.damage,harm:c.harm,fine});
+ log('bad','АВТО-ДОСТАВКА УГРОЗЫ · CASE #'+c.id);
+}
+function endShift(timeout){
+ if(G.state!=='shift')return;
+ G.state='summary'; G.token++; G.lock=false;
+ const st=G.dayStats;
+ if(timeout){
+   G.queue.forEach(c=>{ if(c.mal)applyBreachSilent(c); else{st.processed++;st.autoOk++;log('info','Авто-доставка без проверки: CASE #'+c.id+' (легитимное)');} });
+   G.queue=[]; G.current=null;
+   stamp('ВРЕМЯ ВЫШЛО','auto'); Audio2.alert();
+ }else{
+   const bonus=Math.floor(Math.max(0,G.shiftLen-G.elapsed)/10)*PAY.timePer10;
+   if(bonus>0){G.money+=bonus;st.earned+=bonus;st.bonus=bonus;log('ok','Смена закрыта досрочно · бонус за скорость +'+bonus+' ЭН');}
+ }
+ G.totals.processed+=st.processed;G.totals.correct+=st.correct;G.totals.breaches+=st.breaches;
+ G.totals.complaints+=st.complaints;G.totals.earned+=st.earned;G.totals.fines+=st.fines;G.totals.spent=(G.totals.spent||0)+st.spent;G.totals.days++;
+ const dead=G.integrity<=0?'perimeter':(G.trust<=0?'trust':null);
+ if(!dead){
+   G.save={day:G.day+1,money:G.money,integrity:G.integrity,trust:G.trust,totals:G.totals,endless:G.endless||G.day>=7,seed:G.runSeed,used:G.used,known:G.known};
+   if(G.money>G.best){G.best=G.money;}
+   persist();
+ }
+ renderHUD();
+ const route=dead?('gameover:'+dead):'summary';
+ if(G.incidents.length){G.incidentRoute=route;flashBreach();setTimeout(()=>showIncident(),500);}
+ else if(dead)setTimeout(()=>gameOver(dead),600);
+ else setTimeout(()=>renderSummary(),650);
+}
+
+/* ============================== INCIDENT / OVERLAYS ============================== */
+function showOverlay(html,cls){
+ G.modalOpen=true; const p=$('ovlPanel'); p.className='panel '+(cls||''); p.innerHTML=html;
+ $('overlay').classList.remove('hidden');
+}
+function hideOverlay(){G.modalOpen=false;$('overlay').classList.add('hidden');}
+function closeOverlay(){hideOverlay();if(G.paused&&G.state==='shift')showPause();}
+function showIncident(){
+ const i=G.incidents[0]; if(!i){afterIncidents();return;}
+ showOverlay('<h2>⚠ '+i.title+'</h2><div class="glitchbars"></div>'
+ +'<p class="ovl-text">'+esc(i.text)+'</p>'
+ +'<div class="incidentmeta"><span class="chip bad">−'+i.harm+' ПЕРИМЕТР</span><span class="chip bad">−'+i.fine+' ЭН</span><span class="chip warn">ОТЧЁТ РУКОВОДСТВУ</span></div>'
+ +'<p class="ovl-text mono-faint" style="font-size:11px">Инцидент зафиксирован в журнале SOC. Периметр: '+Math.round(G.integrity)+'%.</p>'
+ +'<div class="ovl-btns"><button class="btn btn-danger" data-action="accept-incident">Принять и продолжить</button></div>','alertpanel wide');
+}
+function acceptIncident(){
+ G.incidents.shift();
+ if(G.incidents.length){showIncident();return;}
+ hideOverlay(); afterIncidents();
+}
+function afterIncidents(){
+ const r=G.incidentRoute;
+ if(r.startsWith('gameover:')){gameOver(r.split(':')[1]);return;}
+ if(r==='summary'){renderSummary();return;}
+ if(G.integrity<=0){gameOver('perimeter');return;}
+ if(G.trust<=0){gameOver('trust');return;}
+ advance();
+}
+function showPause(){
+ G.paused=true; renderHUD();
+ showOverlay('<h2>⏸ СМЕНА ПРИОСТАНОВЛЕНА</h2><p class="ovl-text">Шлюз буферизует входящие. Таймер смены и песочницы остановлены.</p>'
+ +'<div class="ovl-btns">'
+ +'<button class="btn btn-pri" data-action="resume">▸ Продолжить</button>'
+ +'<button class="btn" data-action="open-help">Инструктаж</button>'
+ +'<button class="btn btn-ghost" data-action="toggle-audio">'+(G.muted?'🔇 Включить звук':'🔊 Выключить звук')+'</button>'
+ +'<button class="btn btn-ghost" data-action="ask-restart-shift">⟳ Смена заново</button>'
+ +'<button class="btn btn-ghost" data-action="ask-restart-run">Неделя заново</button>'
+ +'<button class="btn btn-ghost" data-action="ask-to-title">В меню</button></div>');
+}
+function resume(){G.paused=false;hideOverlay();renderHUD();Audio2.click();}
+function showConfirm(kind){
+ const map={
+  shift:{t:'Перезапустить смену '+G.day+'?',x:'Показатели вернутся к началу смены. Письма будут заново выбраны из каталога — набор и детали изменятся.',a:'ask-restart-shift-ok',b:'⟳ Перезапустить смену'},
+  run:{t:'Начать неделю заново?',x:'Весь прогресс недели (энергия, показатели, смена) будет сброшен. Рекорд сохранится.',a:'ask-restart-run-ok',b:'Начать заново'},
+  title:{t:'Выйти в меню?',x:'Прогресс текущей смены будет потерян. Сохранится последняя закрытая смена.',a:'ask-to-title-ok',b:'В меню'}};
+ const m=map[kind];
+ showOverlay('<h2>'+m.t+'</h2><p class="ovl-text">'+m.x+'</p><div class="ovl-btns"><button class="btn btn-danger" data-action="'+m.a+'">'+m.b+'</button><button class="btn btn-ghost" data-action="ovl-close">Отмена</button></div>');
+}
+function showHelp(){
+ showOverlay('<h2>≡ ИНСТРУКТАЖ ОПЕРАТОРА SOC</h2>'
+ +'<div class="helpsec"><h4>Задача</h4><p>Через шлюз проходит почта '+COMPANY+'. По каждому письму примите решение: <b>ДОСТАВИТЬ</b> сотруднику или <b>БЛОКИРОВАТЬ</b> в карантин. В конце смены необработанная очередь <b>доставляется автоматически</b> — пропущенная угроза станет инцидентом.</p></div>'
+ +'<div class="helpsec"><h4>Каталог сценариев</h4><p>Каждая смена берёт <b>m писем из каталога p</b> (p &gt; m): набор, отправители, суммы, домены и детали варьируются. Внутри смены шаблоны не дублируются, а часто встречавшиеся сценарии выпадают реже. Перезапуск смены собирает новую выборку.</p></div>'
+ +'<div class="helpsec"><h4>Инструменты (правая панель)</h4><ul>'
+ +'<li><b>ДОСЬЕ</b> — получатель, его корреспонденты, белые списки и оргструктура.</li>'
+ +'<li><b>ДОМЕН</b> — WHOIS, возраст, SPF/DKIM/DMARC, двойники и омоглифы. <b>Платно: от '+Math.round(SCAN_COST.domain*(DIFFS[G.diff].cost||1))+' ЭН</b>, каждая следующая проверка за смену дороже на 30%.</li>'
+ +'<li><b>ССЫЛКИ</b> — песочница: редиректы и клоны форм входа. <b>Платно: от '+Math.round(SCAN_COST.link*(DIFFS[G.diff].cost||1))+' ЭН за ссылку</b>, тоже дорожает с каждым запуском.</li>'
+ +'<li><b>ВЛОЖЕНИЯ</b> — реальный тип файла, макросы, хэш против IOC.</li>'
+ +'<li><b>УГРОЗЫ</b> — сводка IOC с поиском. Совпадение = блокировка.</li>'
+ +'<li><b>ПРАВИЛА</b> — директивы СИБ, растут каждую смену.</li></ul></div>'
+ +'<div class="helpsec"><h4>Улики и основания</h4><p>В режиме <b>◈ АНАЛИЗ</b> кликайте по подозрительным элементам письма (адрес, ссылка, фразы давления, вложение). Полный набор улик при верной блокировке: <b>+'+PAY.evidence+' ЭН</b>. Верная категория основания: <b>+'+PAY.reason+' ЭН</b>. Наведение на ссылку (на телефоне — касание) показывает реальный URL в строке статуса. Красным он подсвечивается, только если этот домен <b>уже засветился как вредоносный</b> в вашем прохождении: в песочнице или в разобранном письме.</p></div>'
+ +'<div class="helpsec"><h4>Энергия и показатели</h4><ul>'
+ +'<li>Старт недели: <b>'+START_ENERGY+' ЭН</b>. Энергия тратится на проверки домена и ссылок, и цена растёт с каждой проверкой за смену (в новой смене сбрасывается). Без энергии остаются бесплатные инструменты.</li><li>Верная доставка <b>+'+PAY.allow+' ЭН</b> · верная блокировка <b>+'+PAY.block+' ЭН</b> · бонусы за основание и улики.</li>'
+ +'<li>Блокировка легитимного письма: <b>−80 ЭН</b>, доверие <b>−12</b>, жалоба.</li>'
+ +'<li>Пропуск угрозы: <b>−150 ЭН</b>, удар по <b>ПЕРИМЕТРУ</b>, инцидент.</li>'
+ +'<li>Досрочное закрытие смены: <b>+'+PAY.timePer10+' ЭН</b> за каждые 10 секунд запаса.</li>'
+ +'<li><b>ПЕРИМЕТР</b> или <b>ДОВЕРИЕ</b> на нуле — конец игры. Верные решения понемногу восстанавливают оба.</li></ul></div>'
+ +'<div class="helpsec"><h4>Клавиши</h4><div class="keygrid">'
+ +'<div><kbd>A</kbd> доставить</div><div><kbd>B</kbd> блокировать</div><div><kbd>1–4</kbd> основание</div><div><kbd>N</kbd> след. письмо</div>'
+ +'<div><kbd>I</kbd> режим анализа</div><div><kbd>T</kbd> заголовки</div><div><kbd>Space</kbd> пауза</div><div><kbd>M</kbd> звук</div><div><kbd>H</kbd> инструктаж</div><div><kbd>Esc</kbd> отмена/пауза</div></div></div>'
+ +'<div class="helpsec"><h4>Главный совет</h4><p>Не блокируйте всё подряд и не верьте одному признаку. Легитимный домен может нести шантаж, а срочное письмо от директора — быть нормальным поручением. Решение — по <b>совокупности</b>: домен + ссылки + вложения + досье.</p></div>'
+ +'<div class="ovl-btns"><button class="btn btn-pri" data-action="ovl-close">Понятно, за работу</button></div>','wide');
+}
+
+/* ============================== SUMMARY / END ============================== */
+function rankOf(st){
+ const acc=st.processed?st.correct/st.processed:0;
+ if(acc>=0.95&&st.breaches===0)return{r:'S',t:'ОБРАЗЦОВАЯ СМЕНА',good:true};
+ if(acc>=0.85&&st.breaches<=1)return{r:'A',t:'НАДЁЖНЫЙ ОПЕРАТОР',good:true};
+ if(acc>=0.7)return{r:'B',t:'ДОПУСК ПОДТВЕРЖДЁН',good:false};
+ return{r:'C',t:'ТРЕБУЕТСЯ ИНСТРУКТАЖ',good:false};
+}
+function renderSummary(){
+ G.state='summary'; showScreen('scr-summary');
+ const st=G.dayStats, rank=rankOf(st), acc=st.processed?Math.round(st.correct/st.processed*100):0;
+ const net=st.earned-st.fines-st.spent;
+ $('recNote').classList.toggle('hidden',!(G.money>=G.best&&G.money>0));
+ $('receipt').innerHTML=
+  '<h3>'+COMPANY+'</h3><div class="rsub">ЖУРНАЛ ЭНЕРГИИ SOC · СМЕНА '+G.day+' · '+dayInfo(G.day).date+'</div>'
+ +'<div class="rankstamp'+(rank.good?' good':'')+'">РАНГ '+rank.r+'</div>'
+ +'<div class="rline"><span class="rk">Обработано писем</span><span class="rv" data-cnt="'+st.processed+'">0</span></div>'
+ +'<div class="rline ok"><span class="rk">Верных решений</span><span class="rv" data-cnt="'+st.correct+'">0</span></div>'
+ +'<div class="rline'+(st.breaches?' bad':'')+'"><span class="rk">Пропущено угроз</span><span class="rv" data-cnt="'+st.breaches+'">0</span></div>'
+ +'<div class="rline'+(st.complaints?' bad':'')+'"><span class="rk">Жалоб сотрудников</span><span class="rv" data-cnt="'+st.complaints+'">0</span></div>'
+ +'<div class="rline"><span class="rk">Точность</span><span class="rv" data-cnt="'+acc+'" data-suf="%">0</span></div>'
+ +'<div class="rline"><span class="rk">Бонус за скорость</span><span class="rv" data-cnt="'+st.bonus+'" data-suf=" ЭН">0</span></div>'
+ +'<div class="rdiv"></div>'
+ +'<div class="rline ok"><span class="rk">Получено энергии</span><span class="rv" data-cnt="'+st.earned+'" data-suf=" ЭН">0</span></div>'
+ +'<div class="rline"><span class="rk">Потрачено на проверки</span><span class="rv" data-cnt="'+st.spent+'" data-pre="−" data-suf=" ЭН">0</span></div>'
+ +'<div class="rline bad"><span class="rk">Штрафы</span><span class="rv" data-cnt="'+st.fines+'" data-pre="−" data-suf=" ЭН">0</span></div>'
+ +'<div class="rtotal"><span>ИТОГО ЗА СМЕНУ</span><span>'+(net<0?'−':'')+Math.abs(net).toLocaleString('ru-RU')+' ЭН</span></div>'
+ +'<div class="rdiv"></div>'
+ +'<div class="rline"><span class="rk">Периметр</span><span class="rv">'+Math.round(G.integrity)+'%</span></div>'
+ +'<div class="rline"><span class="rk">Доверие</span><span class="rv">'+Math.round(G.trust)+'%</span></div>'
+ +'<div class="rline"><span class="rk">Запас энергии</span><span class="rv">'+fmtMoney(G.money)+'</span></div>'
+ +'<div class="rfoot"><span>ПОДПИСЬ: ____________</span><span>'+rank.t+'</span><span>SENTINEL v2.7</span></div>';
+ const last=G.day>=7&&!G.endless;
+ $('sumbtns').innerHTML=(last
+   ?'<button class="btn btn-pri" data-action="show-final">▸ Финальный отчёт</button>'
+   :'<button class="btn btn-pri" data-action="next-day">▸ Смена '+(G.day+1)+'</button>')
+ +'<button class="btn btn-ghost" data-action="ask-to-title">В меню (прогресс сохранён)</button>';
+ const els=[...document.querySelectorAll('#receipt [data-cnt]')]; const t0=performance.now();
+ if(G.sumTimer)clearInterval(G.sumTimer);
+ G.sumTimer=setInterval(()=>{const p=Math.min(1,(performance.now()-t0)/800);
+   els.forEach(el=>{const v=Math.round(+el.dataset.cnt*p);el.textContent=(el.dataset.pre||'')+v.toLocaleString('ru-RU')+(el.dataset.suf||'');});
+   if(p>=1){clearInterval(G.sumTimer);G.sumTimer=null;}},30);
+ Audio2.cash();
+}
+function statGrid(){
+ const t=G.totals, acc=t.processed?Math.round(t.correct/t.processed*100):0;
+ return '<div class="statgrid">'
+ +'<div class="statcell"><b>'+t.processed+'</b><span>писем</span></div>'
+ +'<div class="statcell"><b>'+acc+'%</b><span>точность</span></div>'
+ +'<div class="statcell'+(t.breaches?' bad':'')+'"><b>'+t.breaches+'</b><span>инцидентов</span></div>'
+ +'<div class="statcell'+(t.complaints?' warn':'')+'"><b>'+t.complaints+'</b><span>жалоб</span></div>'
+ +'<div class="statcell money"><b>'+fmtMoney(G.money)+'</b><span>энергия</span></div>'
+ +'<div class="statcell"><b>'+t.days+'</b><span>смен</span></div></div>';
+}
+function showEnd(kind){
+ G.state='end'; showScreen('scr-end');
+ const box=$('endBox'); let h='';
+ if(kind==='victory'){
+   const rank=G.totals.breaches===0?'ЛЕГЕНДА SOC':G.totals.breaches<=2?'СТАРШИЙ ОПЕРАТОР':'ОПЕРАТОР SOC';
+   h='<div class="endtitle win">НЕДЕЛЯ ЗАКРЫТА</div><div class="endsub">аттестация пройдена · звание: '+rank+'</div>'
+   +'<p class="endtext">Семь смен, '+G.totals.processed+' писем, '+G.totals.breaches+' инцидентов. «Silent Lynx» ушла ни с чем — сектор спит спокойно, а бухгалтерия даже не узнала, сколько раз вы спасли её зарплату. Руководство SOC подписывает постоянный допуск.</p>'
+   +statGrid()+'<div class="endbtns"><button class="btn btn-pri" data-action="endless-mode">∞ Бесконечная вахта</button><button class="btn" data-action="new-run">Новая неделя</button><button class="btn btn-ghost" data-action="to-title">В меню</button></div>';
+   Audio2.cash();setTimeout(()=>Audio2.cash(),300);
+ }else if(kind==='perimeter'){
+   h='<div class="endtitle lose">ПЕРИМЕТР ПРОРВАН</div><div class="endsub">сеть компании скомпрометирована</div>'
+   +'<p class="endtext">Слишком много угроз прошло через шлюз. Шифровальщик добрался до контроллера домена, VPN-ключи у атакующих, на счетах — пустота. Совет директоров собирает экстренное совещание. Ваша карта №0417 деактивирована.</p>'
+   +statGrid()+'<div class="endbtns"><button class="btn btn-danger" data-action="new-run">⟳ Попробовать снова</button><button class="btn btn-ghost" data-action="to-title">В меню</button></div>';
+   Audio2.alert();
+ }else{
+   h='<div class="endtitle fire">ОТСТРАНЕНИЕ</div><div class="endsub">доверие сотрудников утрачено</div>'
+   +'<p class="endtext">Шлюз, который блокирует счета, рассылки и письма клиентов, сотрудники начали обходить через личные мессенджеры. Вы ослепли — и первая же атака мимо шлюза стала последней. Служба безопасности безопасности не помешала.</p>'
+   +statGrid()+'<div class="endbtns"><button class="btn btn-danger" data-action="new-run">⟳ Попробовать снова</button><button class="btn btn-ghost" data-action="to-title">В меню</button></div>';
+   Audio2.fine();
+ }
+ box.innerHTML=h;
+ if(G.money>G.best)G.best=G.money;
+ G.save=null; persist();
+}
+function gameOver(kind){if(G.state==='end')return;hideOverlay();showEnd(kind);}
+
+/* ============================== RUN CONTROL ============================== */
+function newRun(){
+ G.runSeed=(Date.now()%1e9)|0; G.shiftSalt=0; G.used={}; G.day=1; G.endless=false;
+ G.money=START_ENERGY; G.integrity=100; G.trust=100; G.known={};
+ G.totals={processed:0,correct:0,breaches:0,complaints:0,earned:0,fines:0,spent:0,days:0};
+ G.save=null; persist(); startBriefing(1);
+}
+function continueRun(){
+ const s=G.save; if(!s)return;
+ G.runSeed=s.seed; G.used=s.used||{}; G.money=s.money; G.integrity=s.integrity; G.trust=s.trust;
+ G.totals=s.totals; G.endless=s.endless; G.known=s.known||{}; startBriefing(s.day);
+}
+function restartShift(){
+ hideOverlay(); G.paused=false;
+ G.money=G.snapshot.money; G.integrity=G.snapshot.integrity; G.trust=G.snapshot.trust; G.known=G.snapshot.known||{};
+ toast('info','Смена перезапущена','Новая выборка писем из каталога. Показатели восстановлены.');
+ startShift();
+}
+
+/* ============================== TICK LOOP ============================== */
+let lastT=performance.now();
+function tick(now){
+ const dt=Math.min(0.1,(now-lastT)/1000); lastT=now;
+ drawNet(dt);
+ if(G.state==='shift'&&!G.paused&&!G.modalOpen){
+   G.elapsed+=dt*G.speed;
+   const left=G.shiftLen-G.elapsed;
+   while(G.pending.length&&G.pending[0].arriveAt<=G.elapsed){
+     const c=G.pending.shift(); G.queue.push(c);
+     Audio2.ping(); toast('info','✉ Новое письмо',c.from.name+' → '+empOf(c).short);
+     renderQueue();
+     if(!G.current&&!G.lock)selectCase(c.id);
+   }
+   for(let i=G.activeScans.length-1;i>=0;i--){
+     const s=G.activeScans[i], sc=s.c.scans[s.key];
+     if(!sc||sc.state!=='run'){G.activeScans.splice(i,1);continue;}
+     sc.t+=dt*G.speed;
+     const p=Math.min(100,Math.round(sc.t/sc.dur*100));
+     if(G.current===s.c){const bar=$('bar-'+s.key),pct=$('pct-'+s.key);if(bar)bar.style.width=p+'%';if(pct)pct.textContent=p+'%';}
+     if(sc.t>=sc.dur){sc.state='done';G.activeScans.splice(i,1);Audio2.blip();
+       if(s.key.indexOf('link')===0){const l=s.c.links[+s.key.slice(4)];if(l&&l.verdict==='bad')markKnown(l.real);}
+      if(G.current===s.c)renderTools();}
+   }
+   const sec=Math.ceil(left);
+   if(sec!==G.lastClock){
+     G.lastClock=sec; $('hudClock').textContent=fmtTime(left);
+     const w=$('hudClockWrap'),cb=$('clockbar');
+     w.classList.toggle('warn',left<=60&&left>20);w.classList.toggle('crit',left<=20);
+     cb.classList.toggle('warn',left<=60&&left>20);cb.classList.toggle('crit',left<=20);
+     if(left<=10&&left>0)Audio2.tick();
+     if(!G.current&&G.pending.length)$('emptyTip').innerHTML='В пути: <b>'+G.pending.length+'</b> писем. '+TIPS[Math.floor(G.elapsed/6)%TIPS.length];
+   }
+   $('clockfill').style.width=clamp(left/G.shiftLen*100,0,100)+'%';
+   if(left<=0){endShift(true);}
+   else if(!G.queue.length&&!G.pending.length&&!G.current&&!G.lock){endShift(false);}
+ }
+ requestAnimationFrame(tick);
+}
+
+/* ============================== BACKGROUND NET ============================== */
+const net={cv:null,ctx:null,w:0,h:0,nodes:[],packets:[],spawn:0};
+function initNet(){
+ net.cv=$('bgnet'); net.ctx=net.cv.getContext('2d'); resizeNet();
+ const r=mkRng(42); net.nodes=[];
+ for(let i=0;i<38;i++)net.nodes.push({x:r.f()*net.w,y:r.f()*net.h,vx:(r.f()-.5)*7,vy:(r.f()-.5)*7});
+ window.addEventListener('resize',resizeNet);
+}
+function resizeNet(){
+ const dpr=Math.min(1.5,window.devicePixelRatio||1);
+ net.w=window.innerWidth;net.h=window.innerHeight;
+ net.cv.width=net.w*dpr;net.cv.height=net.h*dpr;
+ net.cv.style.width=net.w+'px';net.cv.style.height=net.h+'px';
+ net.ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+function drawNet(dt){
+ const c=net.ctx; if(!c)return;
+ c.clearRect(0,0,net.w,net.h);
+ if(!reducedMotion)net.nodes.forEach(n=>{n.x+=n.vx*dt;n.y+=n.vy*dt;
+   if(n.x<0||n.x>net.w)n.vx*=-1;if(n.y<0||n.y>net.h)n.vy*=-1;});
+ c.lineWidth=1;
+ const links=[];
+ for(let i=0;i<net.nodes.length;i++)for(let j=i+1;j<net.nodes.length;j++){
+   const a=net.nodes[i],b=net.nodes[j],dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy;
+   if(d2<160*160){const al=(1-Math.sqrt(d2)/160)*0.14;
+     c.strokeStyle='rgba(34,224,184,'+al+')';c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
+     if(al>0.06)links.push([a,b]);}
+ }
+ c.fillStyle='rgba(61,165,255,.35)';
+ net.nodes.forEach(n=>{c.beginPath();c.arc(n.x,n.y,1.6,0,7);c.fill();});
+ if(!reducedMotion){
+   net.spawn-=dt;
+   if(net.spawn<=0&&links.length){net.spawn=1.4;const l=links[Math.floor(Math.random()*links.length)];net.packets.push({a:l[0],b:l[1],t:0});}
+   for(let i=net.packets.length-1;i>=0;i--){const p=net.packets[i];p.t+=dt*0.7;
+     if(p.t>=1){net.packets.splice(i,1);continue;}
+     const x=p.a.x+(p.b.x-p.a.x)*p.t,y=p.a.y+(p.b.y-p.a.y)*p.t;
+     c.fillStyle='rgba(34,224,184,.8)';c.beginPath();c.arc(x,y,2.2,0,7);c.fill();
+     c.fillStyle='rgba(34,224,184,.15)';c.beginPath();c.arc(x,y,6,0,7);c.fill();}
+ }
+}
+
+/* ============================== EVENTS ============================== */
+/* iOS Safari разблокирует WebAudio только внутри жеста: touchend/click надёжнее pointerdown */
+['pointerdown','touchend','click'].forEach(t=>document.addEventListener(t,()=>Audio2.ensure(),{passive:true}));
+/* высота экрана для старых iOS без dvh */
+function setVH(){document.documentElement.style.setProperty('--vh',(window.innerHeight*0.01)+'px');}
+setVH(); window.addEventListener('resize',setVH); window.addEventListener('orientationchange',()=>setTimeout(()=>{setVH();resizeNet();},250));
+document.addEventListener('keydown',e=>{
+ Audio2.ensure();
+ if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')){if(e.code==='Escape')e.target.blur();return;}
+ if(G.state==='boot'){skipBoot();return;}
+ if(G.state==='title'&&e.code==='Enter'){newRun();return;}
+ if(e.code==='KeyM'){toggleAudio();return;}
+ if(e.code==='KeyH'){if(!G.modalOpen)showHelp();return;}
+ if(G.modalOpen){
+   if(e.code==='Escape'){
+     const p=$('ovlPanel');
+     if(p.classList.contains('alertpanel'))acceptIncident();
+     else if(G.paused)resume();else closeOverlay();
+   }
+   if(e.code==='Space'&&G.paused){e.preventDefault();resume();}
+   return;
+ }
+ if(G.state!=='shift')return;
+ switch(e.code){
+   case 'Space':e.preventDefault();G.paused?resume():showPause();break;
+   case 'Escape':if($('reasons').classList.contains('open'))$('reasons').classList.remove('open');else showPause();break;
+   case 'KeyA':decide(true);break;
+   case 'KeyB':if(G.current&&!G.lock){$('reasons').classList.add('open');Audio2.click();}break;
+   case 'Digit1':case 'Numpad1':blockReason('phish');break;
+   case 'Digit2':case 'Numpad2':blockReason('malware');break;
+   case 'Digit3':case 'Numpad3':blockReason('spoof');break;
+   case 'Digit4':case 'Numpad4':blockReason('bec');break;
+   case 'KeyN':if(G.queue.length>1){const i=G.queue.findIndex(x=>G.current&&x.id===G.current.id);selectCase(G.queue[(i+1)%G.queue.length].id);}break;
+   case 'KeyI':toggleInspect();break;
+   case 'KeyT':toggleHeaders();break;
+ }
+});
+function blockReason(r){if(G.current&&!G.lock&&$('reasons').classList.contains('open'))decide(false,r);}
+function toggleAudio(){G.muted=!G.muted;Audio2.setMuted(G.muted);renderHUD();if(G.state==='title')renderTitle();persist();
+ toast('info',G.muted?'🔇 Звук выключен':'🔊 Звук включён','');if(G.paused)showPause();}
+function toggleInspect(){G.inspect=!G.inspect;$('btnInspect').classList.toggle('on',G.inspect);$('mailScroll').classList.toggle('inspect',G.inspect);Audio2.click();}
+function toggleHeaders(){G.headers=!G.headers;renderMail();Audio2.click();}
+document.addEventListener('click',e=>{
+ const lu=e.target.closest('[data-url]'); if(lu)showUrl(lu);
+ const ev=e.target.closest('[data-ev]');
+ if(ev&&G.current&&G.inspect&&!G.lock){
+   const id=ev.dataset.ev;
+   if(G.current.flags.has(id))G.current.flags.delete(id);else G.current.flags.add(id);
+   ev.classList.toggle('flag',G.current.flags.has(id));syncFlags();Audio2.key();
+   return;
+ }
+ const a=e.target.closest('[data-action]'); if(!a)return;
+ const act=a.dataset.action;
+ switch(act){
+   case 'boot-skip':skipBoot();break;
+   case 'diff-select':G.diff=a.dataset.diff;persist();renderTitle();Audio2.click();break;
+   case 'start-run':newRun();break;
+   case 'continue-run':continueRun();break;
+   case 'open-help':showHelp();break;
+   case 'toggle-audio':toggleAudio();break;
+   case 'brief-skip':skipBrief();break;
+   case 'start-shift':startShift();break;
+   case 'cycle-speed':G.speed=G.speed===1?1.5:G.speed===1.5?2:1;persist();renderHUD();Audio2.click();break;
+   case 'toggle-pause':G.paused?resume():showPause();break;
+   case 'open-restart':showConfirm('shift');break;
+   case 'select-case':selectCase(+a.dataset.id);break;
+   case 'toggle-inspect':toggleInspect();break;
+   case 'toggle-headers':toggleHeaders();break;
+   case 'goto-tools':setToolTab(a.dataset.tab);if(isMobile())setPane('tools');Audio2.click();break;
+   case 'tool-tab':setToolTab(a.dataset.tab);Audio2.click();break;
+   case 'toggle-hints':G.hintsOff=!G.hintsOff;persist();{const sc=$('mailScroll').scrollTop;renderMail();$('mailScroll').scrollTop=sc;}Audio2.click();break;
+   case 'run-scan':runScan(a.dataset.scan);break;
+   case 'decide-allow':decide(true);break;
+   case 'open-block':if(G.current&&!G.lock){$('reasons').classList.add('open');Audio2.click();}break;
+   case 'block-reason':decide(false,a.dataset.reason);break;
+   case 'pane':setPane(a.dataset.pane);Audio2.click();break;
+   case 'resume':resume();break;
+   case 'ovl-close':closeOverlay();break;
+   case 'accept-incident':acceptIncident();break;
+   case 'ask-restart-shift':showConfirm('shift');break;
+   case 'ask-restart-run':showConfirm('run');break;
+   case 'ask-to-title':showConfirm('title');break;
+   case 'ask-restart-shift-ok':restartShift();break;
+   case 'ask-restart-run-ok':hideOverlay();G.paused=false;newRun();break;
+   case 'ask-to-title-ok':hideOverlay();G.paused=false;G.token++;showTitle();break;
+   case 'next-day':startBriefing(G.day+1);break;
+   case 'show-final':showEnd('victory');break;
+   case 'endless-mode':G.endless=true;G.save={day:G.day+1,money:G.money,integrity:G.integrity,trust:G.trust,totals:G.totals,endless:true,seed:G.runSeed,used:G.used,known:G.known};persist();startBriefing(G.day+1);break;
+   case 'new-run':newRun();break;
+   case 'to-title':showTitle();break;
+ }
+});
+document.addEventListener('input',e=>{
+ if(e.target.id==='intel-q'){G.intelQ=e.target.value;const l=$('intel-list');if(l)l.innerHTML=intelListHTML(cumIntel(G.day),G.intelQ);}
+});
+/* подсветка вредоносной ссылки — только если её домен уже засветился в этом прохождении */
+document.addEventListener('mouseover',e=>{const l=e.target.closest('[data-url]');if(l)showUrl(l);});
+document.addEventListener('mouseout',e=>{if(e.pointerType==='touch')return;if(e.target.closest('[data-url]')&&window.matchMedia('(hover:hover)').matches)$('statusbar').innerHTML=SB_DEFAULT;});
+document.addEventListener('visibilitychange',()=>{lastT=performance.now();});
+
+/* ============================== INIT ============================== */
+(function init(){
+ const s=loadSave();
+ if(s){G.diff=s.settings&&DIFFS[s.settings.diff]?s.settings.diff:'analyst';
+   G.muted=!!(s.settings&&s.settings.muted);G.speed=[1,1.5,2].includes(s.settings&&s.settings.speed)?s.settings.speed:1;
+   G.hintsOff=!!(s.settings&&s.settings.hintsOff);G.best=s.best||0;G.save=s.run||null;}
+ initNet(); renderTitle(); startBoot();
+ requestAnimationFrame(t=>{lastT=t;requestAnimationFrame(tick);});
+})();
+</script>
+</body>
+</html>
